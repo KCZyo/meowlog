@@ -1,0 +1,104 @@
+/* =====================================================================================
+   frontend/src/styles/global.css
+   -------------------------------------------------------------------------------------
+   Global layer of the styling: a small reset plus the palette from the design document,
+   published as CSS custom properties. Every component then reads those properties
+   (directly or through the Emotion theme in App.jsx), so the colours live in exactly
+   one place. Emotion is used for the component styling itself.
+   ===================================================================================== */
+
+:root {
+  /* --- palette (approved design document) --- */
+  --meow-background: #fff8e7; /* warm cream page */
+  --meow-text: #332720; /* body text */
+  --meow-primary: #5d4037; /* header and buttons */
+  --meow-accent: #d98b5f; /* decorative highlights */
+  --meow-surface: #ffffff; /* cards and forms */
+  --meow-error: #a32626; /* errors - always with an explanatory sentence */
+
+  /* --- supporting values --- */
+  --meow-muted: #7a6a5d; /* secondary text, still readable on cream */
+  --meow-line: #e6d8c3; /* card borders */
+  --meow-radius: 12px;
+  --meow-gap: 16px;
+  --meow-font: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+/* Predictable box model and no surprise margins. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--meow-background);
+  color: var(--meow-text);
+  font-family: var(--meow-font);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0 0 0.6em;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+}
+
+a {
+  color: var(--meow-primary);
+}
+
+/* Controls inherit the page typography instead of the browser default serif. */
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* Visible keyboard focus everywhere - required for the accessibility pass. */
+:focus-visible {
+  outline: 3px solid var(--meow-accent);
+  outline-offset: 2px;
+}
+
+/* Text that only screen readers should read. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Respect a user's system setting to move less. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

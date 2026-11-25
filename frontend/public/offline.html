@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  =====================================================================================
+  frontend/public/offline.html
+  -------------------------------------------------------------------------------------
+  The page the service worker serves when a navigation cannot reach the network and the
+  page is not in the precache. It is deliberately self-contained - all its styling is
+  inline - because during a service worker update the hashed build assets may not be
+  cached yet, and this page has to work exactly then. It is a static page: it never
+  pretends to show post content.
+  =====================================================================================
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#5D4037" />
+    <title>MeowLog - offline</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #fff8e7;
+        color: #332720;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 34rem;
+        padding: 2rem;
+        text-align: center;
+      }
+      h1 {
+        font-size: 1.6rem;
+        margin-bottom: 0.5rem;
+      }
+      p {
+        margin: 0 0 1rem;
+      }
+      .note {
+        color: #6f5d4c;
+      }
+      button {
+        font: inherit;
+        padding: 0.6rem 1rem;
+        border-radius: 10px;
+        border: 2px solid #5d4037;
+        background: #5d4037;
+        color: #fff8e7;
+        cursor: pointer;
+      }
+      .brand {
+        color: #5d4037;
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg width="72" height="72" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M14.1 4.3 L20.8 19.2 L9.4 19.2 Z" fill="#d98b5f" />
+        <path d="M33.9 4.3 L38.6 19.2 L27.2 19.2 Z" fill="#d98b5f" />
+        <path d="M14.1 9.7 L15.8 12.8 L12.3 12.8 Z" fill="#ffffff" />
+        <path d="M33.9 9.7 L35.7 12.8 L32.2 12.8 Z" fill="#ffffff" />
+        <circle cx="24" cy="23.3" r="14.1" fill="#d98b5f" />
+        <ellipse cx="18.4" cy="24.6" rx="2.1" ry="1.2" fill="#5d4037" fill-opacity="0.4" />
+        <ellipse cx="29.6" cy="24.6" rx="2.1" ry="1.2" fill="#5d4037" fill-opacity="0.4" />
+        <ellipse cx="19.1" cy="20.1" rx="2.1" ry="2.4" fill="#5d4037" />
+        <ellipse cx="28.9" cy="20.1" rx="2.1" ry="2.4" fill="#5d4037" />
+        <circle cx="18.3" cy="18.7" r="1.0" fill="#fffdf7" />
+        <circle cx="28.0" cy="18.7" r="1.0" fill="#fffdf7" />
+        <path d="M22.9 23.3 H25.1 L24 24.8 Z" fill="#5d4037" />
+        <path d="M22.2 25.2 C22.6 26.5 23.6 26.5 24 25.0 C24.4 26.5 25.4 26.5 25.8 25.2" fill="none" stroke="#5d4037" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M9.6 22.2 L15.4 23.1 M9.7 25.3 L15.4 24.7 M38.4 22.2 L32.6 23.1 M38.3 25.3 L32.6 24.7" stroke="#5d4037" stroke-width="1.0" stroke-linecap="round" fill="none" />
+        <path d="M24 37.5 C27.2 38.5 20.8 39.1 24 39.7" stroke="#5d4037" stroke-width="1.7" stroke-linecap="round" fill="none" />
+      </svg>
+
+      <h1><span class="brand">MeowLog</span> is offline</h1>
+      <p>You have reached the installed app without a connection, so the posts cannot be loaded.</p>
+      <p class="note">
+        Pages that are already cached still open. Timelines, profiles and individual posts need the API, so they
+        explain the problem instead of showing an empty list.
+      </p>
+      <p><button type="button" onclick="window.location.reload()">Try again</button></p>
+    </main>
+  </body>
+</html>

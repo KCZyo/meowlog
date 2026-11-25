@@ -1,0 +1,146 @@
+// =====================================================================================
+// frontend/src/App.jsx
+// -------------------------------------------------------------------------------------
+// Holds the single piece of application-wide state - who is signed in - in component
+// state, passes it down as props and defines the ten routes of the SPA. The Emotion
+// theme below simply re-exports the palette that global.css defines as custom
+// properties, so the colours are still written in exactly one place.
+// =====================================================================================
+
+import { useEffect, useState } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import { ThemeProvider } from '@emotion/react';
+import styled from '@emotion/styled';
+import NavBar from './components/NavBar.jsx';
+import StatusMessage from './components/StatusMessage.jsx';
+import { getSession } from './api.js';
+import TimelinePage from './pages/TimelinePage.jsx';
+import WelcomePage from './pages/WelcomePage.jsx';
+import SignInPage from './pages/SignInPage.jsx';
+import RegisterPage from './pages/RegisterPage.jsx';
+import AboutPage from './pages/AboutPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
+import MePage from './pages/MePage.jsx';
+import PostPage from './pages/PostPage.jsx';
+import EditPostPage from './pages/EditPostPage.jsx';
+import AdminPage from './pages/AdminPage.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
+import NotFoundPage from './pages/NotFoundPage.jsx';
+
+const theme = {
+  background: 'var(--meow-background)',
+  text: 'var(--meow-text)',
+  primary: 'var(--meow-primary)',
+  accent: 'var(--meow-accent)',
+  surface: 'var(--meow-surface)',
+  error: 'var(--meow-error)',
+  muted: 'var(--meow-muted)',
+  line: 'var(--meow-line)',
+  radius: 'var(--meow-radius)',
+  gap: 'var(--meow-gap)',
+};
+
+// The navigation is a full-width bar pinned to the top of every page; the reading
+// column sits centred underneath it at every screen size. The logo inside the bar
+// stays at the far left.
+const Shell = styled.div`
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+`;
+
+const Content = styled.main`
+  flex: 1;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--meow-gap);
+`;
+
+const OfflineNotice = styled.p`
+  margin: 0 0 var(--meow-gap);
+  padding: 10px 14px;
+  border: 2px solid var(--meow-accent);
+  border-radius: var(--meow-radius);
+  background: var(--meow-surface);
+  font-weight: 600;
+`;
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [sessionLoaded, setSessionLoaded] = useState(false);
+  const [online, setOnline] = useState(navigator.onLine);
+
+  // Who is signed in? Asked once when the app starts; every page gets the answer as a
+  // prop so nothing has to ask twice.
+  useEffect(() => {
+    getSession()
+      .then((session) => setUser(session.user))
+      .catch(() => setUser(null))
+      .finally(() => setSessionLoaded(true));
+  }, []);
+
+  // Keeps the offline banner in step with the browser.
+  useEffect(() => {
+    const goOnline = () => setOnline(true);
+    const goOffline = () => setOnline(false);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    return () => {
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+    };
+  }, []);
+
+  return (
+    <ThemeProvider theme={theme}>
+      <Shell>
+        <a className="visually-hidden" href="#main-content">
+          Skip to main content
+        </a>
+        <NavBar user={user} onSignedOut={() => setUser(null)} />
+        <Content>
+          {!online && (
+            <OfflineNotice role="status">
+              You are offline. The pages you have already opened still work, but MeowLog
+              cannot load new posts or publish anything until the connection is back.
+            </OfflineNotice>
+          )}
+          <div id="main-content">
+            <Routes>
+              {/* Front door: signed-in users land on the timeline, everyone else on the
+                  welcome card. While the session is still being asked about, a signed-in
+                  device never flashes the wrong door. */}
+              <Route
+                path="/"
+                element={
+                  user ? (
+                    <TimelinePage user={user} />
+                  ) : sessionLoaded ? (
+                    <WelcomePage />
+                  ) : (
+                    <StatusMessage variant="loading">Waking the cats…</StatusMessage>
+                  )
+                }
+              />
+              <Route path="/timeline" element={<TimelinePage user={user} />} />
+              <Route path="/signin" element={<SignInPage onSignedIn={setUser} />} />
+              <Route path="/register" element={<RegisterPage onSignedIn={setUser} />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/u/:username" element={<ProfilePage user={user} />} />
+              <Route path="/me" element={<MePage user={user} sessionLoaded={sessionLoaded} />} />
+              <Route path="/p/:id" element={<PostPage user={user} />} />
+              <Route path="/p/:id/edit" element={<EditPostPage user={user} />} />
+              <Route
+                path="/settings"
+                element={<SettingsPage user={user} sessionLoaded={sessionLoaded} onSignedOut={() => setUser(null)} />}
+              />
+              <Route path="/admin" element={<AdminPage user={user} sessionLoaded={sessionLoaded} />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Routes>
+          </div>
+        </Content>
+      </Shell>
+    </ThemeProvider>
+  );
+}

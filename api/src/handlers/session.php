@@ -1,0 +1,50 @@
+<?php
+/**
+ * api/src/handlers/session.php - "who am I?" and sign-out.
+ *
+ * GET  session  -> {user: {id, username, role} | null, csrfToken}
+ * POST logout   -> destroys the session on the server
+ */
+
+declare(strict_types=1);
+
+/**
+ * Tells the frontend whether a visitor is signed in and hands over the CSRF token.
+ * The user record is re-read from the database: if the account was removed, the stale
+ * session quietly turns into "not signed in" instead of an error.
+ */
+function handle_session(): array
+{
+    $userId = current_user_id();
+    if ($userId === null) {
+        return ['user' => null, 'csrfToken' => csrf_token()];
+    }
+
+    $statement = db()->prepare('SELECT id, username, role FROM users WHERE id = :id LIMIT 1');
+    $statement->execute([':id' => $userId]);
+    $user = $statement->fetch();
+
+    if ($user === false) {
+        return ['user' => null, 'csrfToken' => csrf_token()];
+    }
+
+    return [
+        'user' => [
+            'id' => (int) $user['id'],
+            'username' => $user['username'],
+            'role' => (string) $user['role'],
+        ],
+        'csrfToken' => csrf_token(),
+    ];
+}
+
+/**
+ * Signs the visitor out. The response is intentionally short: the next request starts
+ * a new session and GET session will hand out a new CSRF token.
+ */
+function handle_logout(): array
+{
+    require_login();
+    end_user_session();
+    return ['user' => null];
+}

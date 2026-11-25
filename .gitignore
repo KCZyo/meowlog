@@ -1,0 +1,24 @@
+# --- Local secrets ---------------------------------------------------------------------
+# api/config.example.php is the committed template. The real configuration files are
+# machine-specific and must never be pushed (they carry database credentials).
+api/config.php
+api/config.local.php
+
+# --- Node / Vite -----------------------------------------------------------------------
+node_modules/
+frontend/dist/
+npm-debug.log*
+
+# --- Operating system noise ------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# Hosting config with real credentials (uploaded renamed to config.php, never pushed)
+api/config.nuwebspace.php
+# Staging folder for the WinSCP upload (rebuilt locally, never pushed)
+_deploy/
+
+# Local render scratch for report figures
+__pycache__/
+*.pyc
+figures/_render.html

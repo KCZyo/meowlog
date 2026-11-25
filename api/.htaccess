@@ -1,0 +1,7 @@
+# Protects the API folder when the hosting does honour .htaccess files.
+# One single FilesMatch rule: every file whose name is NOT index.php is denied.
+# (Splitting this into a "allow index.php" rule plus a blanket deny is unreliable,
+# because the merge order of separate directives is not defined.)
+<FilesMatch "^(?!index\.php$).*$">
+  Require all denied
+</FilesMatch>
