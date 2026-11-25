@@ -298,14 +298,17 @@ function handle_email_verify(array $body): array
     }
     $userId = (int) $user['id'];
 
-    if ((int) $user['email_verified'] === 1) {
-        return ['ok' => true, 'message' => 'That address is already confirmed - you can sign in.'];
-    }
     if (recent_verify_failures($userId) >= VERIFY_MAX_WRONG) {
         throw new ApiException('Too many wrong codes for this account. Wait about 15 minutes, or use "send another code".', 429);
     }
 
+    // Redeem first, then look at the flag: a spent code for an already-confirmed
+    // account answers the friendly sentence, but NEVER opens a session by itself -
+    // only a freshly redeemed code proves mailbox AND password in one flow.
     if (!redeem_verify_code($userId, 'signup', $code)) {
+        if ((int) $user['email_verified'] === 1) {
+            return ['ok' => true, 'message' => 'That address is already confirmed - you can sign in.'];
+        }
         record_verify_failure($userId);
         throw new ApiException('That code is not valid. It may have been mistyped, used already or expired - use "send another code".', 403);
     }
@@ -313,7 +316,17 @@ function handle_email_verify(array $body): array
     db()->prepare('UPDATE users SET email_verified = 1 WHERE id = :id')->execute([':id' => $userId]);
     clear_verify_failures($userId);
 
-    return ['ok' => true, 'message' => 'Address confirmed. You can sign in now.'];
+    // The visitor has just chosen the password (the register form, same flow) and now
+    // proved the mailbox: sign them in straight away so verifying lands them on the
+    // timeline instead of back at the sign-in door.
+    start_user_session($userId);
+
+    return [
+        'ok' => true,
+        'user' => ['id' => $userId, 'username' => (string) $user['username'], 'role' => 'user'],
+        'csrfToken' => csrf_token(),
+        'message' => 'Address confirmed - welcome to MeowLog!',
+    ];
 }
 
 /** POST email/resend {email}: a fresh signup code for an unconfirmed account. */

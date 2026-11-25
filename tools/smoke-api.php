@@ -289,6 +289,9 @@ check('The resend e-mail carries a 6-digit code', $signupCode !== '', substr($se
 
 [$status, $body] = $api->call('POST', 'email/verify', ['email' => $email, 'code' => $signupCode]);
 check('The right code opens the account', $status === 200 && ($body['ok'] ?? false) === true, "status {$status}");
+check('Confirming signs the newcomer in straight away', ($body['user']['username'] ?? '') === $tester, json_encode($body['user'] ?? null));
+[$status, $who] = $api->call('GET', 'session');
+check('...and the session really is theirs', ($who['user']['username'] ?? '') === $tester, "status {$status}");
 [$status, $body] = $api->call('POST', 'email/verify', ['email' => $email, 'code' => $signupCode]);
 check('Re-sending the spent code answers "already confirmed", never re-opens', $status === 200 && str_contains((string) ($body['message'] ?? ''), 'already confirmed'), "status {$status}");
 $spentRow = db()->prepare('SELECT COUNT(1) AS n FROM email_verifications WHERE purpose = :p');

@@ -8,7 +8,7 @@
 // =====================================================================================
 
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import StatusMessage from '../components/StatusMessage.jsx';
 import { AuthCard, AuthHero, AuthSub, AuthFoot } from './SignInPage.jsx';
 import { resendCode, verifyEmail } from '../api.js';
@@ -60,8 +60,9 @@ const Ghost = styled(Go)`
   color: var(--meow-primary);
 `;
 
-export default function VerifyEmailPage() {
+export default function VerifyEmailPage({ onSignedIn }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const [email, setEmail] = useState(location.state?.email ?? '');
   const [code, setCode] = useState('');
   const [problems, setProblems] = useState([]);
@@ -79,6 +80,13 @@ export default function VerifyEmailPage() {
     setBusy(true);
     try {
       const result = await verifyEmail(email, code);
+      if (result.user) {
+        // The API signs the freshly confirmed visitor in - go straight to the
+        // timeline instead of leaving them at the confirmation page.
+        onSignedIn?.(result.user);
+        navigate('/timeline', { replace: true });
+        return;
+      }
       setDone(result.message || 'Address confirmed. You can sign in now.');
       setCode('');
     } catch (problem) {
@@ -148,7 +156,8 @@ export default function VerifyEmailPage() {
       </form>
 
       <AuthFoot>
-        Code arrived? Confirmed? <Link to="/signin">Sign in 🔑</Link>
+        Trouble with the code? <Link to="/signin">Sign in 🔑</Link> or start a
+        <Link to="/register"> new account 🧶</Link>.
       </AuthFoot>
     </AuthCard>
   );

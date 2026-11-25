@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v14'; // v14: /verify-email route fix; v13: e-mail codes (signup + password change)
+const VERSION = 'meowlog-v15'; // v15: verify lands on the timeline (auto sign-in); v14: route fix
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
