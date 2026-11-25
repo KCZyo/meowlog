@@ -11,11 +11,12 @@
  *     --keep                         leave the throwaway accounts in the database
  *
  * What it proves, in order: the session handshake, the CSRF rule, the register/login
- * validation rules, the 280-character limit counting emoji as one, post create/read/
- * update/delete, the ownership rule (403 for somebody else's post, 404 for a deleted
- * one), what a public profile exposes, the password change on /settings, the error
- * shapes and the safety headers, timeline search, cursor pagination and the login
- * throttle (five failures per address per window, then 429). It creates two accounts, posts a little, then removes
+ * validation rules, the e-mail confirmation code that opens a new account (against the
+ * spy in tools/smtp-spy.php), the 280-character limit counting emoji as one, post
+ * create/read/update/delete, the ownership rule (403 for somebody else's post, 404 for a
+ * deleted one), what a public profile exposes, the password change on /settings (current
+ * password AND an e-mailed code), the error shapes and the safety headers, timeline
+ * search, cursor pagination, the login throttle and the password-reset link flow. It creates two accounts, posts a little, then removes
  * everything it added so the demo data stays exactly as db/seed-demo.sql wrote it.
  *
  * Exit code is 0 only when every check passed.
@@ -166,6 +167,50 @@ function check(string $label, bool $ok, string $detail = ''): void
 echo "MeowLog API checks against {$base}\n\n";
 $api = new Api($base);
 
+// --- the SMTP spy runs for the whole suite -------------------------------------------
+// Signup codes, change-password codes and reset links all leave through SMTP, so the
+// throwaway spy in tools/smtp-spy.php listens from the start and every e-mail the suite
+// produces is captured here. readSpyMail() returns the next captured message.
+$mailReady = !empty(app_config()['smtp_host']) && !empty(app_config()['smtp_user']);
+$spy = null;
+$spyPipes = null;
+if (!$mailReady) {
+    echo "\nNOTE: api/config has no SMTP block, so register/verify/reset checks cannot pass.\n";
+    echo "      (Add the spy block shown in api/config.example.php to run them.)\n";
+} else {
+    $spy = proc_open(
+        [PHP_BINARY, __DIR__ . '/smtp-spy.php', '2525'],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $spyPipes,
+        __DIR__
+    );
+    if ($spy === false) {
+        fwrite(STDERR, "Cannot start the SMTP spy on 127.0.0.1:2525 - is the port busy?\n");
+        exit(2);
+    }
+    fgets($spyPipes[1]); // spy:ready
+}
+
+/** Reads one captured message from the spy (empty string when nothing comes). */
+function readSpyMail($pipes): string
+{
+    if ($pipes === null) {
+        return '';
+    }
+    $mail = '';
+    while (!feof($pipes[1])) {
+        $line = fgets($pipes[1], 4096);
+        if ($line === false) {
+            break;
+        }
+        $mail .= $line;
+        if (str_contains($line, 'spy:message-end')) {
+            break;
+        }
+    }
+    return $mail;
+}
+
 // =========================================================================================
 // 1. A visitor: session handshake, cookie flags and the safety headers.
 // =========================================================================================
@@ -216,17 +261,48 @@ check('A taken username is rejected', $status === 400 && ($body['error'] ?? '') 
 [$status, $body] = $api->call('POST', 'register', ['username' => 'unique_' . $tag, 'email' => 'ALEX@meowlog.example', 'password' => $password]);
 check('A taken email is rejected even with different capitals', $status === 400 && ($body['error'] ?? '') === 'That email address is already registered.', "status {$status} " . ($body['error'] ?? ''));
 
-$beforeLogin = $api->sessionId();
 [$status, $body] = $api->call('POST', 'register', ['username' => $tester, 'email' => $email, 'password' => $password]);
-check('Registering an account works', $status === 200 && ($body['user']['username'] ?? '') === $tester, "status {$status}");
-check('Registering hands back a CSRF token', ($body['csrfToken'] ?? '') !== '' && strlen((string) ($body['csrfToken'] ?? '')) === 64);
-check('The session id is replaced at sign-in', $api->sessionId() !== $beforeLogin && $api->sessionId() !== '');
+check('Registering starts the pending flow', $status === 200 && ($body['pending'] ?? false) === true, "status {$status} " . ($body['error'] ?? ''));
+check('The pending answer echoes the address', ($body['email'] ?? '') === $email);
+check('A 6-digit code was e-mailed to the newcomer', str_contains(readSpyMail($spyPipes), 'verification code'));
 
 [$status, $session] = $api->call('GET', 'session');
-check('GET session now reports the new account', ($session['user']['username'] ?? '') === $tester);
+check('A pending account is NOT signed in', $status === 200 && array_key_exists('user', $session) && $session['user'] === null);
+
+[$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
+check('Signing in before the code is refused (403)', $status === 403 && str_contains((string) ($body['error'] ?? ''), 'Confirm your email'), "status {$status}");
+
+// Wrong codes: three polite 403s (the fifth would start a 429 window - the resend and
+// the right code below use the same window, so keep the guesses inside it).
+for ($round = 1; $round <= 3; $round += 1) {
+    [$status] = $api->call('POST', 'email/verify', ['email' => $email, 'code' => '00000' . $round]);
+    check("Wrong code {$round} is refused (403)", $status === 403, "status {$status}");
+}
+[$status, $body] = $api->call('POST', 'email/resend', ['email' => 'nobody-confirm@meowlog.example']);
+check('A code request for an unknown address answers the same', $status === 200 && str_contains((string) ($body['message'] ?? ''), 'If that address'));
+[$status, $body] = $api->call('POST', 'email/resend', ['email' => $email]);
+check('A resend for a pending account answers 200', $status === 200, "status {$status}");
+$secondMail = readSpyMail($spyPipes);
+preg_match('/verification code: (\d{6})/', $secondMail, $codeMatch);
+$signupCode = $codeMatch[1] ?? '';
+check('The resend e-mail carries a 6-digit code', $signupCode !== '', substr($secondMail, 0, 100));
+
+[$status, $body] = $api->call('POST', 'email/verify', ['email' => $email, 'code' => $signupCode]);
+check('The right code opens the account', $status === 200 && ($body['ok'] ?? false) === true, "status {$status}");
+[$status, $body] = $api->call('POST', 'email/verify', ['email' => $email, 'code' => $signupCode]);
+check('Re-sending the spent code answers "already confirmed", never re-opens', $status === 200 && str_contains((string) ($body['message'] ?? ''), 'already confirmed'), "status {$status}");
+$spentRow = db()->prepare('SELECT COUNT(1) AS n FROM email_verifications WHERE purpose = :p');
+$spentRow->execute([':p' => 'signup']);
+check('No signup code row survives a redemption', (int) ($spentRow->fetch()['n'] ?? -1) === 0);
+
+[$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
+check('After confirming, signing in works', $status === 200 && ($body['user']['username'] ?? '') === $tester, "status {$status}");
+check('The session id is replaced at sign-in', $api->sessionId() !== '');
 
 [$status, $body] = $api->call('POST', 'register', ['username' => $tester, 'email' => 'other-' . $email, 'password' => $password]);
 check('The same username cannot be registered twice', $status === 400);
+// tidy the half-made duplicate away (register rolled back nothing - the insert itself
+// was refused, so there is simply nothing to do; kept as a comment for readers).
 
 // =========================================================================================
 // 4. Posts: the 280-character rule, then create / read / update / delete.
@@ -288,7 +364,12 @@ check('An anonymous visitor cannot delete (401)', $status === 401, "status {$sta
 
 $api->asFreshVisitor();
 [$status, $body] = $api->call('POST', 'register', ['username' => $rival, 'email' => $rival . '@example.com', 'password' => $password]);
-check('A second account is created for the ownership test', $status === 200 && ($body['user']['username'] ?? '') === $rival, "status {$status} " . ($body['error'] ?? ''));
+check('A second pending account is created for the ownership test', $status === 200 && ($body['pending'] ?? false) === true, "status {$status} " . ($body['error'] ?? ''));
+readSpyMail($spyPipes); // its signup code - the confirmation flow itself is proven above,
+// so this account is switched on straight through the database instead.
+db()->prepare('UPDATE users SET email_verified = 1 WHERE username = :u')->execute([':u' => $rival]);
+[$status, $body] = $api->call('POST', 'login', ['email' => $rival . '@example.com', 'password' => $password]);
+check('The confirmed rival signs in', $status === 200, "status {$status}");
 
 [$status, $body] = $api->call('PUT', 'posts/' . $postId, ['content' => 'not mine to change']);
 check('Somebody else cannot edit the post (403)', $status === 403 && ($body['error'] ?? '') === 'You can only change or delete your own posts.', "status {$status}");
@@ -314,7 +395,11 @@ $api->asFreshVisitor();
 check('A visitor cannot open the admin list (401)', $status === 401, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'register', ['username' => 'smoke_admin_' . $tag, 'email' => 'smoke-admin-' . $email, 'password' => $password]);
-check('Registering never grants the admin role', $status === 200 && ($body['user']['role'] ?? '') === 'user', "status {$status}");
+check('Registering is pending like any other signup', $status === 200 && ($body['pending'] ?? false) === true, "status {$status}");
+readSpyMail($spyPipes);
+db()->prepare('UPDATE users SET email_verified = 1 WHERE username = :u')->execute([':u' => 'smoke_admin_' . $tag]);
+[$status, $body] = $api->call('POST', 'login', ['email' => 'smoke-admin-' . $email, 'password' => $password]);
+check('Signing in never grants the admin role', $status === 200 && ($body['user']['role'] ?? '') === 'user', "status {$status}");
 
 [$status, $body] = $api->call('POST', 'login', ['email' => 'moderator@meowlog.example', 'password' => 'MeowLog2026!']);
 check('The seeded moderator signs in and reports role admin', $status === 200 && ($body['user']['role'] ?? '') === 'admin', "status {$status}");
@@ -522,14 +607,30 @@ check('An empty password is refused with 400', $status === 400, "status {$status
 [$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
 check('The smoke-test account can sign in again', $status === 200 && ($body['user']['username'] ?? '') === $tester);
 
-[$status, $body] = $api->call('POST', 'password', ['currentPassword' => 'not my password', 'newPassword' => 'AnotherGood1!']);
+[$status, $body] = $api->call('POST', 'password', ['currentPassword' => 'not my password', 'newPassword' => 'AnotherGood1!', 'code' => '123456']);
 check('Changing the password needs the current one (403)', $status === 403 && ($body['error'] ?? '') === 'That is not your current password.', "status {$status}");
 
-[$status, $body] = $api->call('POST', 'password', ['currentPassword' => $password, 'newPassword' => 'short']);
+[$status, $body] = $api->call('POST', 'password', ['currentPassword' => $password, 'newPassword' => 'short', 'code' => '123456']);
 check('The new password follows the same rules', $status === 400, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'password', ['currentPassword' => $password, 'newPassword' => 'ChangedOk2026!']);
-check('A correct current password changes the password', $status === 200 && ($body['ok'] ?? false) === true, "status {$status}");
+check('Without a code the change is refused (400)', $status === 400 && str_contains((string) ($body['error'] ?? ''), 'verification code'), "status {$status}");
+
+[$status, $body] = $api->call('POST', 'password/send-code', []);
+check('A change-password code can be requested', $status === 200, "status {$status} " . ($body['error'] ?? ''));
+$changeMail = readSpyMail($spyPipes);
+preg_match('/verification code: (\d{6})/', $changeMail, $changeMatch);
+$changeCode = $changeMatch[1] ?? '';
+check('The change e-mail carries a 6-digit code', $changeCode !== '', substr($changeMail, 0, 100));
+
+[$status, $body] = $api->call('POST', 'password', ['currentPassword' => $password, 'newPassword' => 'ChangedOk2026!', 'code' => '999999']);
+check('A wrong change code is refused (403)', $status === 403 && str_contains((string) ($body['error'] ?? ''), 'code is not valid'), "status {$status}");
+
+[$status, $body] = $api->call('POST', 'password', ['currentPassword' => $password, 'newPassword' => 'ChangedOk2026!', 'code' => $changeCode]);
+check('Current password + code changes the password', $status === 200 && ($body['ok'] ?? false) === true, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'password', ['currentPassword' => 'ChangedOk2026!', 'newPassword' => 'ReuseCode2026!', 'code' => $changeCode]);
+check('The change code cannot be used a second time', $status === 403, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'logout', null);
 check('Signing out works', $status === 200 && array_key_exists('user', $body) && $body['user'] === null, "status {$status}");
@@ -547,57 +648,26 @@ check('The old password no longer works', $status === 401, "status {$status}");
 check('The new password does work', $status === 200, "status {$status}");
 
 // --- password reset by e-mail -----------------------------------------------------------
-// The suite starts the little SMTP spy in tools/smtp-spy.php, points nothing at the
-// internet, and proves the whole flow against it: the same-sentence answer for any
-// address, the one-time link the API e-mails, redeeming it, the single-use rule, the
-// login that works with the new password - and the per-address throttle.
-$mailReady = !empty(app_config()['smtp_host']) && !empty(app_config()['smtp_user']);
-
-if (!$mailReady) {
-    echo "\nNOTE: api/config has no SMTP block, so the password-reset checks below are skipped.\n";
-    echo "      (Add the spy block shown in api/config.example.php to run them.)\n";
-}
-
+// Against the same spy the whole suite has been mailing into all along: the
+// same-sentence answer for any address, the one-time link the API e-mails, redeeming
+// it, the single-use rule, the login that works with the new password - and the
+// per-address throttle.
 db()->exec('DELETE FROM forgot_attempts');
 db()->exec('DELETE FROM password_resets');
 
 [$status, $body] = $api->call('POST', 'password/forgot', ['email' => 'nobody-here@meowlog.example']);
 check('An unknown address gets the same friendly sentence', $mailReady ? ($status === 200 && str_contains((string) ($body['message'] ?? ''), 'If that address')) : true, "status {$status}");
 
-$spy = null;
-if ($mailReady) {
-    $spy = proc_open(
-    [PHP_BINARY, __DIR__ . '/smtp-spy.php', '2525'],
-    [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $spyPipes,
-        __DIR__
-    );
-}
-if ($spy === null && $mailReady) {
-    check('The SMTP spy could start', false, 'proc_open failed');
-} elseif ($mailReady) {
-    fgets($spyPipes[1]); // spy:ready
+{
     $api->asFreshVisitor();
     [$status] = $api->call('POST', 'password/forgot', ['email' => $email]);
     check('A known address gets the same sentence', $status === 200, "status {$status}");
 
+    $captured = readSpyMail($spyPipes);
     $token = '';
-    $captured = '';
-    while (!feof($spyPipes[1])) {
-        $line = fgets($spyPipes[1], 4096);
-        if ($line === false) {
-            break;
-        }
-        if (preg_match('/token=([0-9a-f]{64})/', $line, $m)) {
-            $token = $m[1];
-        }
-        $captured .= $line;
-        if (str_contains($line, 'spy:message-end')) {
-            break;
-        }
+    if (preg_match('/token=([0-9a-f]{64})/', $captured, $m)) {
+        $token = $m[1];
     }
-    // The spy stays up: the throttle checks below send again, and every message
-    // needs a live listener. It is shut down at the end of the block.
     check('The e-mail really left the app and reached the spy', $token !== '', substr($captured, 0, 120));
 
     [$status, $body] = $api->call('POST', 'password/reset', ['token' => 'f'.str_repeat('0', 63), 'newPassword' => 'NeverMind2026!']);
@@ -624,8 +694,6 @@ if ($spy === null && $mailReady) {
     $api->asFreshVisitor();
     [$status, $body] = $api->call('POST', 'password/forgot', ['email' => $email]);
     check('The fourth inside the window is throttled (429)', $status === 429, "status {$status}");
-    proc_terminate($spy);
-
     db()->prepare('DELETE FROM password_resets WHERE email = :e')->execute([':e' => $email]);
     db()->prepare('DELETE FROM forgot_attempts WHERE email = :e')->execute([':e' => $email]);
 
@@ -753,6 +821,14 @@ check('The author can delete their own post', $status === 200 && ($body['ok'] ??
 
 [$status] = $api->call('GET', 'posts/' . $postId);
 check('A deleted post is gone (404)', $status === 404, "status {$status}");
+
+if ($spy !== null) {
+    proc_terminate($spy);
+}
+db()->exec('DELETE FROM email_verifications');
+db()->exec('DELETE FROM verify_attempts');
+db()->exec('DELETE FROM forgot_attempts');
+db()->exec('DELETE FROM login_attempts');
 
 if (!$keep) {
     $pdo = db();

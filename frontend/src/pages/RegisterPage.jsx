@@ -3,7 +3,8 @@
 // -------------------------------------------------------------------------------------
 // Registration, on its own page: its own welcome card and copy, the form, and a nudge
 // back to sign-in. RegisterForm holds the fields and the validation messages. The API
-// signs the new account in, so we go straight to the timeline.
+// now answers {pending: true} with a 6-digit code e-mailed to the visitor, so the next
+// stop is /verify-email - not the timeline.
 // =====================================================================================
 
 import { Link, useNavigate } from 'react-router-dom';
@@ -25,6 +26,9 @@ export default function RegisterPage({ onSignedIn }) {
         onSignedIn={(account) => {
           onSignedIn(account);
           navigate('/timeline', { replace: true });
+        }}
+        onPending={(email, message) => {
+          navigate('/verify-email', { state: { email, message } });
         }}
       />
 

@@ -35,7 +35,7 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         145 checks against a running API
+  smoke-api.php         164 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
   verify-pwa.mjs        53 checks against the built app in real Chrome
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
@@ -157,6 +157,9 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | `password` | POST | yes | the current password has to verify, then the session id is replaced |
 | `password/forgot` | POST | no | e-mails a one-hour reset link; the answer is identical for known and unknown addresses; three requests per address per 15 minutes |
 | `password/reset` | POST | no | redeems the token from the link; the row is deleted the moment it is used |
+| `register` + `email/verify` | POST | no | register e-mails a 6-digit code and leaves the account pending; login answers 403 until the code opens it |
+| `email/resend` | POST | no | a fresh signup code, same throttle shape as the rest |
+| `password/send-code` | POST | yes | the 6-digit code that unlocks a change on /settings |
 | `posts` | GET | no | up to 50 newest **visible** posts, `ORDER BY created_at DESC, id DESC` |
 | `posts` | POST | yes | 1-280 code points, each emoji counting once |
 | `posts/:id` | GET | no | one post; a hidden post answers 404 unless you wrote it |
@@ -222,11 +225,12 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**145 checks, 145 passed** (it also covers search, cursor
+**164 checks, 164 passed** (it also covers search, cursor
 pagination, the login throttle, likes, comments (including an author deleting their own),
-the cascade cleanup and the whole password-reset flow - the suite starts a throwaway SMTP
-server (`tools/smtp-spy.php`), reads the reset link out of the captured e-mail, redeems it,
-proves the link cannot be used twice and that a fourth request inside the window answers 429).
+the cascade cleanup, the whole password-reset flow, and the two code flows (signup
+confirmation and change-password). The suite runs against a throwaway SMTP server
+(`tools/smtp-spy.php`) from start to finish and reads the codes and links straight out of
+the captured e-mails, proving the API's answers match what actually left the server).
 
 ### The PWA
 
@@ -328,10 +332,11 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
 ## 9. Known limits
 
 - No private messages, user blocks or image uploads. Likes, comments (an author may
-  delete their own) and password reset by e-mail DO exist (one like per account per post
-  enforced by a UNIQUE key, comments share the 280-code-point rule and are capped at 20
-  per post, reset tokens are stored only as SHA-256 and are single-use); follow graphs,
-  replies-to-replies and a report queue are out of scope and written up in the report.
+  delete their own), signup confirmation codes, change-password codes and password reset
+  by e-mail DO exist (one like per account per post enforced by a UNIQUE key, comments
+  share the 280-code-point rule and are capped at 20 per post, every code and reset token
+  is stored only as SHA-256 and is single-use); follow graphs, replies-to-replies and a
+  report queue are out of scope and written up in the report.
 - Posts are plain text. React renders the content as a text child, so markup typed into a
   post stays harmless text - the API stores it exactly as it arrived.
 - One shared timeline. It is paginated with a cursor (five posts per page plus an

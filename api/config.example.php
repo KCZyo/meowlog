@@ -23,7 +23,8 @@ return [
     // The hosting site is served over https, so the session cookie may be marked Secure.
     'session_secure_cookies' => true,
 
-    // Password-reset e-mail. nuwebspace has no working mail() (no local mail daemon),
+    // E-mail the app sends: password-reset links, signup confirmation codes and
+    // change-password codes. nuwebspace has no working mail() (no local mail daemon),
     // but outbound SMTPS is open, so the app authenticates to a real provider itself.
     // An app password (NOT the account password) lives here; this file is gitignored.
     'smtp_host' => 'smtp.gmail.com',

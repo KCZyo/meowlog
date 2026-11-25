@@ -17,11 +17,13 @@
 
 -- The moderator is the one admin account in the demo set. It exists so the marking
 -- video can show the admin panel; nobody can register into that role through the API.
-INSERT INTO users (id, username, email, password_hash, role, created_at) VALUES
-  (1, 'alex',      'alex@meowlog.example',      '$2y$10$RYGh9.LtEYhrMRINEqhjY.em1/.tktF9URBNAdUUlefN7hYnSR70.', 'user',  '2026-11-16 08:05:00'),
-  (2, 'mia',       'mia@meowlog.example',       '$2y$10$R7ED/LpnVL2B1Y8H0yKVNuSykfgSw6C/Vq1vy6/b29lQT7nU20Cwi', 'user',  '2026-11-17 19:40:00'),
-  (3, 'sam',       'sam@meowlog.example',       '$2y$10$6fjozF4dhDUqJaE3bDwAJO53N3bqnguVR/FeKKkdCShqJxFACpsXu', 'user',  '2026-11-18 07:15:00'),
-  (4, 'moderator', 'moderator@meowlog.example', '$2y$10$843OL0.WUgRZMq3yWG7HeeOvJ2gv4.OxlUR7KkCJYL69yfLjlhTzi', 'admin', '2026-11-16 08:00:00');
+-- email_verified = 1: demo accounts exist so the app can be explored; on a fresh
+-- schema the column defaults to 0 (a signup must confirm by e-mail first).
+INSERT INTO users (id, username, email, password_hash, role, email_verified, created_at) VALUES
+  (1, 'alex',      'alex@meowlog.example',      '$2y$10$RYGh9.LtEYhrMRINEqhjY.em1/.tktF9URBNAdUUlefN7hYnSR70.', 'user', 1, '2026-11-16 08:05:00'),
+  (2, 'mia',       'mia@meowlog.example',       '$2y$10$R7ED/LpnVL2B1Y8H0yKVNuSykfgSw6C/Vq1vy6/b29lQT7nU20Cwi', 'user', 1, '2026-11-17 19:40:00'),
+  (3, 'sam',       'sam@meowlog.example',       '$2y$10$6fjozF4dhDUqJaE3bDwAJO53N3bqnguVR/FeKKkdCShqJxFACpsXu', 'user', 1, '2026-11-18 07:15:00'),
+  (4, 'moderator', 'moderator@meowlog.example', '$2y$10$843OL0.WUgRZMq3yWG7HeeOvJ2gv4.OxlUR7KkCJYL69yfLjlhTzi', 'admin', 1, '2026-11-16 08:00:00');
 
 INSERT INTO posts (id, user_id, content, created_at, updated_at) VALUES
   (1, 1, 'First! MeowLog is finally up and running 🐱🐾', '2026-11-18 09:12:00', '2026-11-18 09:12:00'),

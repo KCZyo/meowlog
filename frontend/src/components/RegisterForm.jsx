@@ -3,7 +3,9 @@
 // -------------------------------------------------------------------------------------
 // Registration. The three client-side rules mirror api/src/validation.php exactly, so
 // the same sentence appears whether the browser or the server catches the problem.
-// A rejected attempt keeps everything the visitor typed.
+// A rejected attempt keeps everything the visitor typed. Since the e-mail confirmation
+// feature, the API does NOT sign the newcomer in: it answers {pending, email, message}
+// and the page walks the visitor to /verify-email to type the 6-digit code.
 // =====================================================================================
 
 import { useState } from 'react';
@@ -57,7 +59,7 @@ const Go = styled.button`
   }
 `;
 
-export default function RegisterForm({ onSignedIn }) {
+export default function RegisterForm({ onSignedIn, onPending }) {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -93,7 +95,11 @@ export default function RegisterForm({ onSignedIn }) {
     setBusy(true);
     try {
       const result = await register(username, email, password);
-      onSignedIn(result.user); // the API signs the new account in straight away
+      if (result.pending) {
+        onPending(result.email, result.message);
+        return;
+      }
+      onSignedIn(result.user); // (kept for the unlikely case the server has mail off)
     } catch (problem) {
       setProblems([problem.message]);
     } finally {

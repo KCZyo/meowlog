@@ -22,8 +22,8 @@ if ($server === false) {
 fwrite(STDOUT, "spy:ready\n");
 flush();
 
-for ($round = 0; $round < 4; $round += 1) {
-$client = @stream_socket_accept($server, 30);
+for ($round = 0; $round < 30; $round += 1) {
+$client = @stream_socket_accept($server, 120);
 if ($client === false) {
     break;
 }

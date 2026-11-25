@@ -25,6 +25,9 @@
  *
  *   POST   api/index.php?meowlog_route=password/forgot    -> e-mail a reset link
  *   POST   api/index.php?meowlog_route=password/reset     -> redeem link + new password
+ *   POST   api/index.php?meowlog_route=email/verify       -> 6-digit signup code opens the account
+ *   POST   api/index.php?meowlog_route=email/resend       -> fresh signup code
+ *   POST   api/index.php?meowlog_route=password/send-code -> code that unlocks a password change
  *   POST   api/index.php?meowlog_route=posts/12/like      -> like
  *   DELETE api/index.php?meowlog_route=posts/12/like      -> unlike
  *
@@ -93,10 +96,13 @@ function route_requires_login(string $method, array $segments): bool
         return true;
     }
     if ($resource === 'password' && $method === 'POST') {
-        // The bare 'password' route (the /settings page) needs a session;
-        // 'password/forgot' and 'password/reset' are public by definition -
-        // a visitor who forgot their password cannot be signed in.
-        return count($segments) === 1;
+        // The bare 'password' route (the /settings page) and 'password/send-code'
+        // need a session; 'password/forgot' and 'password/reset' are public by
+        // definition - a visitor who forgot their password cannot be signed in.
+        return in_array($segments[1] ?? null, [null, 'send-code'], true);
+    }
+    if ($resource === 'email' && $method === 'POST') {
+        return false; // verify/resend are public: the account is not signed in yet
     }
     if ($resource === 'admin' && $method !== 'GET') {
         return true;
@@ -174,19 +180,35 @@ function dispatch(string $method, array $segments, array $body): array
 
         case 'password':
             require_method($method, ['POST']);
-            // password          -> change (signed in; require_login inside)
-            // password/forgot   -> e-mail a reset link (public, rate-limited)
-            // password/reset    -> redeem link + new password (public)
+            // password           -> change (signed in; needs current password + code)
+            // password/forgot    -> e-mail a reset link (public, rate-limited)
+            // password/reset     -> redeem link + new password (public)
+            // password/send-code -> e-mail the change-password code (signed in)
             if ($argument === 'forgot') {
                 return handle_password_forgot($body);
             }
             if ($argument === 'reset') {
                 return handle_password_reset($body);
             }
+            if ($argument === 'send-code') {
+                return handle_password_send_code($body);
+            }
             if ($argument !== null) {
                 throw new ApiException('Unknown API route.', 404);
             }
             return handle_password_change($body);
+
+        case 'email':
+            require_method($method, ['POST']);
+            // email/verify  -> redeem the 6-digit signup code (opens the account)
+            // email/resend  -> a fresh signup code, same rules as register
+            if ($argument === 'verify') {
+                return handle_email_verify($body);
+            }
+            if ($argument === 'resend') {
+                return handle_email_resend($body);
+            }
+            throw new ApiException('Unknown API route.', 404);
 
         case 'posts':
             if ($argument === null) {

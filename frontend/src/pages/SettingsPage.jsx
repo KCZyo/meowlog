@@ -2,15 +2,16 @@
 // frontend/src/pages/SettingsPage.jsx  (route "/settings")
 // -------------------------------------------------------------------------------------
 // The signed-in account settings: who you are signed in as and a change-password form.
-// The API checks the current password before accepting a new one, and an anonymous
-// visitor is sent to the sign-in page.
+// Two proofs unlock the new password: the current one, and a 6-digit code the API
+// e-mails to the account's own address (POST password/send-code). A stolen laptop with
+// a live session still cannot take the account over silently.
 // =====================================================================================
 
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import styled from '@emotion/styled';
 import StatusMessage from '../components/StatusMessage.jsx';
-import { changePassword } from '../api.js';
+import { changePassword, sendPasswordCode } from '../api.js';
 
 const Fields = styled.div`
   display: grid;
@@ -56,9 +57,25 @@ export default function SettingsPage({ user, sessionLoaded }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
+  const [code, setCode] = useState('');
   const [problems, setProblems] = useState([]);
   const [done, setDone] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+
+  async function askForCode() {
+    setProblems([]);
+    setDone('');
+    setBusy(true);
+    try {
+      const result = await sendPasswordCode();
+      setNote(result.message || 'A 6-digit code is on its way to your address.');
+    } catch (problem) {
+      setProblems([problem.message]);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (!sessionLoaded) {
     return (
@@ -88,6 +105,9 @@ export default function SettingsPage({ user, sessionLoaded }) {
     if (next !== repeat) {
       found.push('The two new passwords do not match.');
     }
+    if (!/^\d{6}$/.test(code)) {
+      found.push('Ask for a verification code and enter the 6 digits it e-mailed you.');
+    }
     setProblems(found);
     setDone('');
     if (found.length > 0) {
@@ -96,11 +116,13 @@ export default function SettingsPage({ user, sessionLoaded }) {
 
     setBusy(true);
     try {
-      await changePassword(current, next);
+      await changePassword(current, next, code);
       setDone('Your password has been changed. You are still signed in.');
       setCurrent('');
       setNext('');
       setRepeat('');
+      setCode('');
+      setNote('');
     } catch (problem) {
       setProblems([problem.message]);
     } finally {
@@ -126,6 +148,7 @@ export default function SettingsPage({ user, sessionLoaded }) {
         </StatusMessage>
       )}
       {done && <StatusMessage variant="info">{done}</StatusMessage>}
+      {note && <StatusMessage variant="info">{note}</StatusMessage>}
 
       <form onSubmit={submit}>
         <Fields>
@@ -147,10 +170,23 @@ export default function SettingsPage({ user, sessionLoaded }) {
             Repeat the new password
             <Input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" required />
           </Label>
+          <Label>
+            6-digit verification code
+            <Input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              placeholder="get one first"
+              required
+            />
+          </Label>
         </Fields>
 
         <Go type="submit" disabled={busy}>
           {busy ? 'Saving…' : 'Change password'}
+        </Go>{' '}
+        <Go type="button" onClick={askForCode} disabled={busy} style={{ background: 'var(--meow-surface)', color: 'var(--meow-primary)' }}>
+          E-mail me a code 📨
         </Go>
       </form>
     </section>

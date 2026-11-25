@@ -98,8 +98,23 @@ export async function logout() {
   return payload;
 }
 
-export function changePassword(currentPassword, newPassword) {
-  return send('password', { method: 'POST', body: { currentPassword, newPassword } });
+export function changePassword(currentPassword, newPassword, code) {
+  return send('password', { method: 'POST', body: { currentPassword, newPassword, code } });
+}
+
+/** The 6-digit code that unlocks a password change (goes to the account's address). */
+export function sendPasswordCode() {
+  return send('password/send-code', { method: 'POST', body: {} });
+}
+
+/** Redeem the signup code: this is what switches a new account on. */
+export function verifyEmail(email, code) {
+  return send('email/verify', { method: 'POST', body: { email, code } });
+}
+
+/** A fresh signup code for an account that is still waiting. */
+export function resendCode(email) {
+  return send('email/resend', { method: 'POST', body: { email } });
 }
 
 /**

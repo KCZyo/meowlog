@@ -68,7 +68,12 @@ function clear_login_failures(string $email): void
         ->execute([':email' => $email]);
 }
 
-/** POST register: creates the account and signs the newcomer in immediately. */
+/**
+ * POST register: creates the account as PENDING and e-mails a 6-digit code. The
+ * newcomer is deliberately not signed in - an address that nobody proved they own
+ * must not be able to post before the mailbox check (handle_email_verify flips
+ * email_verified to 1; login refuses everything else).
+ */
 function handle_register(array $body): array
 {
     $username = body_string($body, 'username');
@@ -110,14 +115,25 @@ function handle_register(array $body): array
         throw $race; // anything else stays a genuine server error (logged, generic 500)
     }
 
-    $newId = (int) db()->lastInsertId();
-    start_user_session($newId);
-
     // Registration always creates an ordinary user: the admin role can only ever
     // come from the schema default plus a deliberate SQL insert (see db/seed-demo.sql).
+    // email_verified stays 0 (the column default) until the code is redeemed.
+    $newId = (int) db()->lastInsertId();
+
+    if (mail_configured()) {
+        $sent = create_and_send_verify_code($newId, $email, 'signup');
+        if (!$sent) {
+            // Be honest, and leave nothing behind: no account without the mail that
+            // can activate it.
+            db()->prepare('DELETE FROM users WHERE id = :id')->execute([':id' => $newId]);
+            throw new ApiException('The confirmation e-mail could not be sent right now. Please try again later.', 502);
+        }
+    }
+
     return [
-        'user' => ['id' => $newId, 'username' => $username, 'role' => 'user'],
-        'csrfToken' => csrf_token(),
+        'pending' => true,
+        'email' => $email,
+        'message' => 'Almost done: a 6-digit confirmation code is on its way to ' . $email . '. Enter it to open the account.',
     ];
 }
 
@@ -131,7 +147,7 @@ function handle_login(array $body): array
         throw new ApiException('Please fill in both your email address and your password.', 400);
     }
 
-    $statement = db()->prepare('SELECT id, username, password_hash, role FROM users WHERE email = :email LIMIT 1');
+    $statement = db()->prepare('SELECT id, username, password_hash, role, email_verified FROM users WHERE email = :email LIMIT 1');
     $statement->execute([':email' => $email]);
     $user = $statement->fetch();
 
@@ -142,6 +158,12 @@ function handle_login(array $body): array
         // same address cannot be ground forever (429 above).
         record_login_failure($email);
         throw new ApiException('Invalid email or password.', 401);
+    }
+
+    // (The SELECT above also reads email_verified - see the query change.)
+    if ((int) ($user['email_verified'] ?? 1) !== 1) {
+        // Right password, unproven mailbox: not signed in, but told what to do next.
+        throw new ApiException('Confirm your email address first: enter the 6-digit code that was e-mailed to you.', 403);
     }
 
     clear_login_failures($email);
@@ -155,6 +177,196 @@ function handle_login(array $body): array
         ],
         'csrfToken' => csrf_token(),
     ];
+}
+
+// --- e-mail confirmation codes (signup + password change) -----------------------------
+// An account is not usable until the visitor proves they read the mailbox: register
+// sends a 6-digit code, and a password change on /settings needs one too. Design
+// decisions, in the same spirit as the reset flow:
+//  - the database stores ONLY sha256(code) - the code itself exists just inside
+//    the e-mail, exactly like a reset token;
+//  - one active code per (user, purpose): a resend replaces the older code;
+//  - wrong guesses are counted per user per window (6 digits = 46,656 combinations
+//    is nothing without a throttle), then 429;
+//  - codes expire after 15 minutes; a used code row is deleted immediately.
+
+const VERIFY_CODE_LIFETIME = 900;   // fifteen minutes
+const VERIFY_MAX_WRONG = 5;         // wrong codes per user per window
+const VERIFY_MAX_SENDS = 3;         // e-mails per user per window (first send + two resends)
+
+/** How many times this user already had a code e-mailed inside the window. */
+function recent_verify_sends(int $userId): int
+{
+    $statement = db()->prepare(
+        'SELECT COUNT(1) AS n FROM email_verifications
+         WHERE user_id = :id AND created_at >= :since'
+    );
+    $statement->execute([':id' => $userId, ':since' => time() - VERIFY_CODE_LIFETIME]);
+    return (int) ($statement->fetch()['n'] ?? 0);
+}
+
+/** Wrong-code guesses this user has tried inside the window (older rows pruned). */
+function recent_verify_failures(int $userId): int
+{
+    db()->prepare('DELETE FROM verify_attempts WHERE attempted_at < :cutoff')
+        ->execute([':cutoff' => time() - VERIFY_CODE_LIFETIME]);
+
+    $statement = db()->prepare(
+        'SELECT COUNT(1) AS n FROM verify_attempts WHERE user_id = :id AND attempted_at >= :since'
+    );
+    $statement->execute([':id' => $userId, ':since' => time() - VERIFY_CODE_LIFETIME]);
+    return (int) ($statement->fetch()['n'] ?? 0);
+}
+
+function record_verify_failure(int $userId): void
+{
+    db()->prepare('INSERT INTO verify_attempts (user_id, attempted_at) VALUES (:id, :when)')
+        ->execute([':id' => $userId, ':when' => time()]);
+}
+
+function clear_verify_failures(int $userId): void
+{
+    db()->prepare('DELETE FROM verify_attempts WHERE user_id = :id')->execute([':id' => $userId]);
+}
+
+/**
+ * Creates (replacing any older code for the same purpose) and e-mails a fresh
+ * 6-digit code. Returns false when the mail could not be sent - the handler then
+ * fails honestly instead of leaving the user waiting for a code that never came.
+ */
+function create_and_send_verify_code(int $userId, string $email, string $purpose): bool
+{
+    $code = sprintf('%06d', random_int(0, 999999));
+    db()->prepare(
+        'INSERT INTO email_verifications (user_id, email, purpose, code_hash, expires_at, created_at)
+         VALUES (:user_id, :email, :purpose, :code_hash, :expires_at, :created_at)
+         ON DUPLICATE KEY UPDATE email = VALUES(email), code_hash = VALUES(code_hash),
+                                 expires_at = VALUES(expires_at), created_at = VALUES(created_at)'
+    )->execute([
+        ':user_id' => $userId,
+        ':email' => $email,
+        ':purpose' => $purpose,
+        ':code_hash' => hash('sha256', $code),
+        ':expires_at' => time() + VERIFY_CODE_LIFETIME,
+        ':created_at' => time(),
+    ]);
+
+    $what = $purpose === 'signup'
+        ? "Welcome to MeowLog! Finish opening your account by entering this\nverification code in the app - it stays valid for 15 minutes:\n\n"
+          . "    " . $code . "\n\n"
+          . "If you did not sign up for MeowLog, nothing needs doing - the code simply\nexpires and the account never becomes usable."
+        : "You asked to change your MeowLog password. To confirm it is really you,\nenter this code on the settings page - it stays valid for 15 minutes:\n\n"
+          . "    " . $code . "\n\n"
+          . "If you did not ask to change your password, change it anyway and check\nnothing looks odd: the code itself does nothing on its own.";
+
+    return send_mail($email, 'MeowLog verification code: ' . $code, "Hi,\n\n" . $what . "\n\n-- the MeowLog cats \xF0\x9F\x90\x88");
+}
+
+/** Compares the typed code against the stored hash and consumes the row on success. */
+function redeem_verify_code(int $userId, string $purpose, string $code): bool
+{
+    $statement = db()->prepare(
+        'SELECT id FROM email_verifications
+         WHERE user_id = :id AND purpose = :purpose AND code_hash = :code_hash AND expires_at >= :now
+         LIMIT 1'
+    );
+    $statement->execute([':id' => $userId, ':purpose' => $purpose, ':code_hash' => hash('sha256', $code), ':now' => time()]);
+    $row = $statement->fetch();
+    if ($row === false) {
+        return false;
+    }
+    db()->prepare('DELETE FROM email_verifications WHERE id = :id')->execute([':id' => (int) $row['id']]);
+    return true;
+}
+
+/** POST email/verify {email, code}: the signup code that switches the account on. */
+function handle_email_verify(array $body): array
+{
+    $email = strtolower(trim(body_string($body, 'email')));
+    $code = trim(body_string($body, 'code'));
+
+    if ($email === '' || !preg_match('/^\d{6}$/', $code)) {
+        throw new ApiException('Enter the 6-digit code from the e-mail.', 400);
+    }
+
+    $statement = db()->prepare('SELECT id, username, email_verified FROM users WHERE email = :email LIMIT 1');
+    $statement->execute([':email' => $email]);
+    $user = $statement->fetch();
+    if ($user === false) {
+        // Same answer as a wrong code: the endpoint never confirms which addresses exist.
+        throw new ApiException('That code is not valid. It may have been mistyped, used already or expired - use "send another code".', 403);
+    }
+    $userId = (int) $user['id'];
+
+    if ((int) $user['email_verified'] === 1) {
+        return ['ok' => true, 'message' => 'That address is already confirmed - you can sign in.'];
+    }
+    if (recent_verify_failures($userId) >= VERIFY_MAX_WRONG) {
+        throw new ApiException('Too many wrong codes for this account. Wait about 15 minutes, or use "send another code".', 429);
+    }
+
+    if (!redeem_verify_code($userId, 'signup', $code)) {
+        record_verify_failure($userId);
+        throw new ApiException('That code is not valid. It may have been mistyped, used already or expired - use "send another code".', 403);
+    }
+
+    db()->prepare('UPDATE users SET email_verified = 1 WHERE id = :id')->execute([':id' => $userId]);
+    clear_verify_failures($userId);
+
+    return ['ok' => true, 'message' => 'Address confirmed. You can sign in now.'];
+}
+
+/** POST email/resend {email}: a fresh signup code for an unconfirmed account. */
+function handle_email_resend(array $body): array
+{
+    $email = strtolower(trim(body_string($body, 'email')));
+    if ($email === '') {
+        throw new ApiException('Please fill in your email address.', 400);
+    }
+    if (!mail_configured()) {
+        throw new ApiException('Verification e-mail is not switched on on this server.', 503);
+    }
+
+    $statement = db()->prepare('SELECT id, email_verified FROM users WHERE email = :email LIMIT 1');
+    $statement->execute([':email' => $email]);
+    $user = $statement->fetch();
+    $sentence = 'If that address still needs confirming, a fresh 6-digit code is on its way.';
+    if ($user === false || (int) $user['email_verified'] === 1) {
+        return ['ok' => true, 'message' => $sentence]; // same answer either way
+    }
+    $userId = (int) $user['id'];
+
+    if (recent_verify_sends($userId) >= VERIFY_MAX_SENDS) {
+        throw new ApiException('Too many codes requested for this account. Please wait about 15 minutes.', 429);
+    }
+    if (!create_and_send_verify_code($userId, $email, 'signup')) {
+        throw new ApiException('The verification e-mail could not be sent right now. Please try again later.', 502);
+    }
+    return ['ok' => true, 'message' => $sentence];
+}
+
+/** POST password/send-code: the code that unlocks a change on /settings. Signed in. */
+function handle_password_send_code(array $body): array
+{
+    $userId = require_login();
+    if (!mail_configured()) {
+        throw new ApiException('Verification e-mail is not switched on on this server, so passwords cannot be changed here. A moderator can reset one for you.', 503);
+    }
+
+    $statement = db()->prepare('SELECT email FROM users WHERE id = :id LIMIT 1');
+    $statement->execute([':id' => $userId]);
+    $user = $statement->fetch();
+    if ($user === false) {
+        throw new ApiException('Your session has expired. Please sign in again.', 401);
+    }
+
+    if (recent_verify_sends($userId) >= VERIFY_MAX_SENDS) {
+        throw new ApiException('Too many codes requested. Please wait about 15 minutes.', 429);
+    }
+    if (!create_and_send_verify_code($userId, (string) $user['email'], 'change')) {
+        throw new ApiException('The verification e-mail could not be sent right now. Please try again later.', 502);
+    }
+    return ['ok' => true, 'message' => 'A 6-digit code is on its way to your address. It stays valid for 15 minutes.'];
 }
 
 // --- password reset by e-mail ---------------------------------------------------------
@@ -297,18 +509,25 @@ function handle_password_reset(array $body): array
 }
 
 /**
- * POST password: used by the /settings page. The current password has to be correct
- * before the new hash is written, then the session id is replaced again.
+ * POST password: used by the /settings page. Two proofs now unlock the new hash:
+ * the current password AND the 6-digit code that POST password/send-code e-mailed
+ * to the account's own address - so a stolen laptop with a live session still
+ * cannot take the account over silently. The code row is consumed the moment it
+ * redeems; the session id is replaced again afterwards.
  */
 function handle_password_change(array $body): array
 {
     $userId = require_login();
     $current = body_string($body, 'currentPassword');
     $replacement = body_string($body, 'newPassword');
+    $code = trim(body_string($body, 'code'));
 
     $problem = validate_password($replacement);
     if ($problem !== null) {
         throw new ApiException($problem, 400);
+    }
+    if (!preg_match('/^\d{6}$/', $code)) {
+        throw new ApiException('Ask for a verification code and enter the 6 digits it e-mailed you.', 400);
     }
 
     $statement = db()->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');
@@ -320,6 +539,14 @@ function handle_password_change(array $body): array
     if (!password_verify($current, $user['password_hash'])) {
         throw new ApiException('That is not your current password.', 403);
     }
+    if (recent_verify_failures($userId) >= VERIFY_MAX_WRONG) {
+        throw new ApiException('Too many wrong codes. Wait about 15 minutes, or ask for a fresh code.', 429);
+    }
+    if (!redeem_verify_code($userId, 'change', $code)) {
+        record_verify_failure($userId);
+        throw new ApiException('That code is not valid. It may have been mistyped, used already or expired - ask for a fresh code.', 403);
+    }
+    clear_verify_failures($userId);
 
     $statement = db()->prepare('UPDATE users SET password_hash = :password_hash WHERE id = :id');
     $statement->execute([
