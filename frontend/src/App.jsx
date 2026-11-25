@@ -129,6 +129,7 @@ export default function App() {
               <Route path="/timeline" element={<TimelinePage user={user} />} />
               <Route path="/signin" element={<SignInPage onSignedIn={setUser} />} />
               <Route path="/register" element={<RegisterPage onSignedIn={setUser} />} />
+              <Route path="/verify-email" element={<VerifyEmailPage />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/about" element={<AboutPage />} />
