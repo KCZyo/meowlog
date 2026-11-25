@@ -28,7 +28,7 @@ function handle_comments_list(int $postId): array
     $post = find_viewable_post($postId);
 
     $statement = db()->prepare(
-        'SELECT c.id, c.content, c.created_at, u.username
+        'SELECT c.id, c.content, c.created_at, c.user_id, u.username
          FROM post_comments c
          INNER JOIN users u ON u.id = c.user_id
          WHERE c.post_id = :post_id
@@ -39,12 +39,16 @@ function handle_comments_list(int $postId): array
     $statement->bindValue(':limit', MAX_COMMENTS_PER_POST, PDO::PARAM_INT);
     $statement->execute();
 
+    $viewer = current_user_id();
     return ['comments' => array_map(
         static fn (array $row): array => [
             'id' => (int) $row['id'],
             'content' => $row['content'],
             'createdAt' => $row['created_at'],
             'username' => $row['username'],
+            // The UI only ever offers Delete on rows the session owns; the server
+            // re-checks the same rule, this flag merely hides a doomed button.
+            'mine' => $viewer !== null && (int) $row['user_id'] === $viewer,
         ],
         $statement->fetchAll()
     )];
@@ -79,6 +83,32 @@ function handle_comment_create(int $postId, array $body): array
     $statement->execute([':post_id' => $postId, ':user_id' => $userId, ':content' => $content]);
 
     return ['ok' => true, 'id' => (int) db()->lastInsertId()];
+}
+
+/**
+ * DELETE posts/{id}/comments/{commentId}: the author removes their own reply.
+ * Same ownership discipline as posts (the WHERE carries user_id, so the row can
+ * only ever belong to the session). Moderators do NOT delete other people's
+ * comments: moderation stays post-level on purpose - a hidden post already
+ * silences its whole thread, and per-comment moderation would need a report
+ * queue this project deliberately does not have.
+ */
+function handle_comment_delete(int $postId, int $commentId): array
+{
+    $userId = require_login();
+    find_viewable_post($postId);
+
+    $statement = db()->prepare(
+        'DELETE FROM post_comments WHERE id = :id AND post_id = :post_id AND user_id = :user_id'
+    );
+    $statement->execute([':id' => $commentId, ':post_id' => $postId, ':user_id' => $userId]);
+
+    if ($statement->rowCount() === 0) {
+        // Either the comment never existed under this post, or it belongs to
+        // somebody else. One shared answer avoids confirming which.
+        throw new ApiException('That comment is not yours to remove.', 403);
+    }
+    return ['ok' => true, 'id' => $commentId];
 }
 
 /**

@@ -22,4 +22,16 @@ return [
 
     // The hosting site is served over https, so the session cookie may be marked Secure.
     'session_secure_cookies' => true,
+
+    // Password-reset e-mail. nuwebspace has no working mail() (no local mail daemon),
+    // but outbound SMTPS is open, so the app authenticates to a real provider itself.
+    // An app password (NOT the account password) lives here; this file is gitignored.
+    'smtp_host' => 'smtp.gmail.com',
+    'smtp_port' => 465,
+    'smtp_user' => 'REPLACE_WITH_GMAIL_ADDRESS',
+    'smtp_password' => 'REPLACE_WITH_GMAIL_APP_PASSWORD',
+    'mail_from' => 'REPLACE_WITH_GMAIL_ADDRESS',
+
+    // Where the frontend lives, so reset links point at the right place.
+    'app_url' => 'https://w26047798.nuwebspace.co.uk',
 ];

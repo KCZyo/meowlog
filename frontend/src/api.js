@@ -146,6 +146,19 @@ export async function addComment(postId, content) {
   return payload;
 }
 
+export async function deleteComment(postId, commentId) {
+  return send(`posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`, { method: 'DELETE' });
+}
+
+/** Password reset by e-mail: both calls are public (no session needed). */
+export async function requestPasswordReset(email) {
+  return send('password/forgot', { method: 'POST', body: { email } });
+}
+
+export async function completePasswordReset(token, newPassword) {
+  return send('password/reset', { method: 'POST', body: { token, newPassword } });
+}
+
 /** Like / unlike: the answer carries the fresh count, so the card updates without a reload. */
 export async function likePost(postId) {
   return send(`posts/${encodeURIComponent(postId)}/like`, { method: 'POST' });

@@ -30,6 +30,16 @@ function app_config(): array
         // Over http://localhost a Secure cookie would never come back, so the flag is
         // part of the configuration instead of being hard-coded.
         'session_secure_cookies' => true,
+        // E-mail (password reset). Empty by default: the feature is only live when
+        // config.php fills these in (see mail_configured in src/mailer.php).
+        'smtp_host' => '',
+        'smtp_port' => 465,
+        'smtp_user' => '',
+        'smtp_password' => '',
+        'mail_from' => '',
+        // The link inside the reset e-mail points at the frontend, which the API
+        // cannot know by itself.
+        'app_url' => 'http://localhost:5173',
     ];
 
     foreach (['/config.php', '/config.local.php'] as $overlay) {

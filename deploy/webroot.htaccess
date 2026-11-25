@@ -1,0 +1,17 @@
+# Web-root config for MeowLog (single-page app) on nuwebspace.
+#
+# The React router owns every path (/timeline, /u/alex, /p/1, /me, /admin ...). Files that
+# really exist (index.html, /assets/..., /pwa-icons/..., /api/index.php) are served
+# normally; everything else falls back to index.html so a pasted link or a refresh
+# on a deep link still boots the app.
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.html [L]
+</IfModule>
+
+# Even if mod_rewrite is unavailable, hand 404s to the app shell.
+ErrorDocument 404 /index.html

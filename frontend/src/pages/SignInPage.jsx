@@ -61,7 +61,7 @@ export default function SignInPage({ onSignedIn }) {
 
       <AuthFoot>
         First time here? <Link to="/register">Create an account 🧶</Link> - it only takes
-        a moment.
+        a moment. · <Link to="/forgot-password">Forgotten password? 📨</Link>
       </AuthFoot>
       <AuthFoot style={{ border: 'none', paddingTop: 0, fontSize: '0.9rem' }}>
         Demo accounts for a fresh database are listed on the{' '}

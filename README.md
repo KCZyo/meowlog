@@ -35,7 +35,8 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         131 checks against a running API
+  smoke-api.php         145 checks against a running API
+  smtp-spy.php          throwaway SMTP server the smoke suite mails into
   verify-pwa.mjs        53 checks against the built app in real Chrome
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
   db-cleanup.php        look inside the database / remove smoke-test leftovers
@@ -154,9 +155,13 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | `login` | POST | no | failure always says `Invalid email or password.` |
 | `logout` | POST | yes | destroys the session server-side |
 | `password` | POST | yes | the current password has to verify, then the session id is replaced |
+| `password/forgot` | POST | no | e-mails a one-hour reset link; the answer is identical for known and unknown addresses; three requests per address per 15 minutes |
+| `password/reset` | POST | no | redeems the token from the link; the row is deleted the moment it is used |
 | `posts` | GET | no | up to 50 newest **visible** posts, `ORDER BY created_at DESC, id DESC` |
 | `posts` | POST | yes | 1-280 code points, each emoji counting once |
 | `posts/:id` | GET | no | one post; a hidden post answers 404 unless you wrote it |
+| `posts/:id/comments` | GET/POST | POST needs sign-in | the thread (oldest first, capped at 20) / add a comment under the same 280-code-point rule |
+| `posts/:id/comments/:cid` | DELETE | yes | the author removes their own comment; anyone else gets 403 |
 | `posts/:id` | PUT | yes | author only (403 otherwise); `created_at` does not move |
 | `posts/:id` | DELETE | yes | author only |
 | `users/:username` | GET | no | profile plus that account's visible posts, never an email or a hash |
@@ -217,8 +222,11 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**131 checks, 131 passed** (it also covers search, cursor
-pagination, the login throttle, likes, comments and the cascade cleanup).
+**145 checks, 145 passed** (it also covers search, cursor
+pagination, the login throttle, likes, comments (including an author deleting their own),
+the cascade cleanup and the whole password-reset flow - the suite starts a throwaway SMTP
+server (`tools/smtp-spy.php`), reads the reset link out of the captured e-mail, redeems it,
+proves the link cannot be used twice and that a fourth request inside the window answers 429).
 
 ### The PWA
 
@@ -302,7 +310,9 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
    data is wanted there too. A database from before the admin feature is upgraded instead
    with `db/migrate-v2-admin.sql`.
 3. Create `api/config.php` from `api/config.example.php` with the panel's database name,
-   user and password, and `'session_secure_cookies' => true` - the site is https.
+   user and password, `'session_secure_cookies' => true` - the site is https - and the SMTP
+   block (host, port 465, Gmail address, app password). The host has no working `mail()`
+   (no local mail daemon), so the app speaks SMTPS to the provider itself in `src/mailer.php`.
 4. Make sure unknown paths return `index.html`: the router owns them, so a direct link to
    `/u/alex` has to reach the single-page app. On nuwebspace that is a `.htaccess` in the
    web root with a rewrite fallback plus an `ErrorDocument 404 /index.html` - verified
@@ -317,9 +327,10 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
 
 ## 9. Known limits
 
-- No private messages, user blocks or image uploads. Likes and comments DO exist
-  (v4: one like per account per post enforced by a UNIQUE key, comments share the
-  280-code-point rule and are capped at 20 per post for readability); follow graphs,
+- No private messages, user blocks or image uploads. Likes, comments (an author may
+  delete their own) and password reset by e-mail DO exist (one like per account per post
+  enforced by a UNIQUE key, comments share the 280-code-point rule and are capped at 20
+  per post, reset tokens are stored only as SHA-256 and are single-use); follow graphs,
   replies-to-replies and a report queue are out of scope and written up in the report.
 - Posts are plain text. React renders the content as a text child, so markup typed into a
   post stays harmless text - the API stores it exactly as it arrived.

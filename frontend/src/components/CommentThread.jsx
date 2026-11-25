@@ -11,7 +11,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from '@emotion/styled';
 import StatusMessage from './StatusMessage.jsx';
-import { getComments, addComment } from '../api.js';
+import { getComments, addComment, deleteComment } from '../api.js';
 import { MAX_POST_LENGTH, countCodePoints } from '../constants.js';
 import { formatDateTime } from './PostCard.jsx';
 
@@ -36,6 +36,18 @@ const Body = styled.p`
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+`;
+
+const Remove = styled.button`
+  border: none;
+  background: none;
+  color: var(--meow-muted);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  padding: 0;
+
+  &:hover { color: #c0392b; }
 `;
 
 const Form = styled.form`
@@ -75,6 +87,7 @@ export default function CommentThread({ postId, user }) {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState('');
+  const [removingId, setRemovingId] = useState(null);
 
   useEffect(() => {
     let pageStillOpen = true;
@@ -87,6 +100,21 @@ export default function CommentThread({ postId, user }) {
   }, [postId]);
 
   const tooLong = countCodePoints(draft) > MAX_POST_LENGTH;
+
+  async function removeComment(commentId) {
+    // Same confirm() pattern as deleting a post: irreversible, so one guard is enough.
+    if (!window.confirm('Delete this comment? It is gone for everyone.')) return;
+    setRemovingId(commentId);
+    setNotice('');
+    try {
+      await deleteComment(postId, commentId);
+      setComments((current) => (current ?? []).filter((c) => c.id !== commentId));
+    } catch (problem) {
+      setNotice(problem.message);
+    } finally {
+      setRemovingId(null);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -121,7 +149,15 @@ export default function CommentThread({ postId, user }) {
         <Item key={comment.id}>
           <Head>
             <Link to={`/u/${encodeURIComponent(comment.username)}`}><strong>@{comment.username}</strong></Link>
-            <time dateTime={comment.createdAt.replace(' ', 'T')}>{formatDateTime(comment.createdAt)}</time>
+            <span>
+              <time dateTime={comment.createdAt.replace(' ', 'T')}>{formatDateTime(comment.createdAt)}</time>
+              {comment.mine && (
+                <Remove type="button" disabled={removingId === comment.id}
+                        onClick={() => removeComment(comment.id)}>
+                  {removingId === comment.id ? 'Deleting…' : 'Delete'}
+                </Remove>
+              )}
+            </span>
           </Head>
           <Body>{comment.content}</Body>
         </Item>

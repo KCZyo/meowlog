@@ -21,6 +21,10 @@
  *
  *   GET    api/index.php?meowlog_route=posts/12/comments  -> the comment thread
  *   POST   api/index.php?meowlog_route=posts/12/comments  -> add a comment
+ *   DELETE api/index.php?meowlog_route=posts/12/comments/5 -> author removes reply 5
+ *
+ *   POST   api/index.php?meowlog_route=password/forgot    -> e-mail a reset link
+ *   POST   api/index.php?meowlog_route=password/reset     -> redeem link + new password
  *   POST   api/index.php?meowlog_route=posts/12/like      -> like
  *   DELETE api/index.php?meowlog_route=posts/12/like      -> unlike
  *
@@ -39,6 +43,7 @@ require __DIR__ . '/src/handlers/users.php';
 require __DIR__ . '/src/handlers/auth.php';
 require __DIR__ . '/src/handlers/admin.php';
 require __DIR__ . '/src/handlers/engagement.php'; // likes + comments
+require __DIR__ . '/src/mailer.php';             // SMTPS client (password reset)
 
 // JSON everywhere, and nothing about the API may be cached - not by the browser,
 // not by a proxy, not by the service worker.
@@ -84,8 +89,14 @@ function route_requires_login(string $method, array $segments): bool
     $resource = $segments[0] ?? '';
     $argument = $segments[1] ?? null;
 
-    if (($resource === 'logout' || $resource === 'password') && $method === 'POST') {
+    if ($resource === 'logout' && $method === 'POST') {
         return true;
+    }
+    if ($resource === 'password' && $method === 'POST') {
+        // The bare 'password' route (the /settings page) needs a session;
+        // 'password/forgot' and 'password/reset' are public by definition -
+        // a visitor who forgot their password cannot be signed in.
+        return count($segments) === 1;
     }
     if ($resource === 'admin' && $method !== 'GET') {
         return true;
@@ -95,8 +106,9 @@ function route_requires_login(string $method, array $segments): bool
             || ($argument !== null && in_array($method, ['PUT', 'DELETE'], true));
     }
     // Engagement routes have a third segment (posts/12/like, posts/12/comments):
-    // writing needs a session; reading the comment thread does not.
-    if ($resource === 'posts' && count($segments) === 3 && $method !== 'GET') {
+    // writing needs a session; reading the comment thread does not. The fourth
+    // segment (posts/12/comments/5 DELETE) is a write by definition.
+    if ($resource === 'posts' && count($segments) >= 3 && $method !== 'GET') {
         return true;
     }
     return false;
@@ -160,10 +172,20 @@ function dispatch(string $method, array $segments, array $body): array
             require_method($method, ['POST']);
             return handle_logout();
 
-        // Not in the published route table, but the /settings page promises a password
-        // change, so exactly one endpoint exists for it (sign-in is checked inside).
         case 'password':
             require_method($method, ['POST']);
+            // password          -> change (signed in; require_login inside)
+            // password/forgot   -> e-mail a reset link (public, rate-limited)
+            // password/reset    -> redeem link + new password (public)
+            if ($argument === 'forgot') {
+                return handle_password_forgot($body);
+            }
+            if ($argument === 'reset') {
+                return handle_password_reset($body);
+            }
+            if ($argument !== null) {
+                throw new ApiException('Unknown API route.', 404);
+            }
             return handle_password_change($body);
 
         case 'posts':
@@ -237,18 +259,27 @@ try {
         throw new ApiException('Unknown API route.', 404);
     }
 
-    // Three-segment engagement routes: posts/{id}/like and posts/{id}/comments.
-    if (count($segments) === 3 && $segments[0] === 'posts') {
+    // Engagement routes under posts/: posts/{id}/like, posts/{id}/comments and
+    // posts/{id}/comments/{commentId}. This block MUST run before dispatch(): with
+    // count($segments) === 4, dispatch would otherwise read posts/12/comments/5 as
+    // "post 12, DELETE" and delete the whole post instead of answering 404.
+    if (count($segments) >= 3 && $segments[0] === 'posts') {
         $postId = require_numeric_id($segments[1]);
         $sub = $segments[2];
-        if ($sub === 'like') {
+        if ($sub === 'like' && count($segments) === 3) {
             require_method($method, ['POST', 'DELETE']);
             json_response($method === 'POST' ? handle_like_add($postId) : handle_like_remove($postId));
             return;
         }
-        if ($sub === 'comments') {
+        if ($sub === 'comments' && count($segments) === 3) {
             require_method($method, ['GET', 'POST']);
             json_response($method === 'GET' ? handle_comments_list($postId) : handle_comment_create($postId, $body));
+            return;
+        }
+        if ($sub === 'comments' && count($segments) === 4) {
+            $commentId = require_numeric_id($segments[3]);
+            require_method($method, ['DELETE']);
+            json_response(handle_comment_delete($postId, $commentId));
             return;
         }
         throw new ApiException('Unknown API route.', 404);

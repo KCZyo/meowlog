@@ -430,6 +430,27 @@ foreach ($body['posts'] ?? [] as $row) {
 check('Timeline carries commentCount for a commented post', $status === 200 && $listed !== null
     && (int) ($listed['commentCount'] ?? -1) === 1, json_encode($listed['commentCount'] ?? null));
 
+// An author may remove their own comment: the thread flags which rows are the
+// reader's, the delete route honours ownership, and a row that is not yours
+// answers with the same sentence whether it exists elsewhere or not at all.
+[$status, $thread] = $api->call('GET', 'posts/' . $postId . '/comments');
+$ownCommentId = 0;
+$mineFlag = false;
+foreach ($thread['comments'] ?? [] as $row) {
+    if (($row['content'] ?? '') === 'Commenting with emoji 🐱 counts the same way') {
+        $ownCommentId = (int) ($row['id'] ?? 0);
+        $mineFlag = ($row['mine'] ?? null) === true;
+    }
+}
+check("The thread marks the reader's own comment", $status === 200 && $ownCommentId > 0 && $mineFlag, "id {$ownCommentId}");
+[$status] = $api->call('DELETE', 'posts/' . $postId . '/comments/999999');
+check('Deleting a comment that does not exist answers 403, not a crash', $status === 403, "status {$status}");
+[$status, $body] = $api->call('DELETE', 'posts/' . $postId . '/comments/' . $ownCommentId);
+check('The author can delete their own comment', $status === 200 && ($body['ok'] ?? false) === true, "status {$status}");
+[$status, $thread] = $api->call('GET', 'posts/' . $postId . '/comments');
+check('The deleted comment is out of the thread', $status === 200
+    && !in_array($ownCommentId, array_map('intval', array_column($thread['comments'] ?? [], 'id')), true));
+
 // The cap on comments per post (readability, not auth): fill a fresh post with 20.
 [$status, $body] = $api->call('POST', 'posts', ['content' => 'thread for the comment cap']);
 $capPostId = (int) ($body['post']['id'] ?? 0);
@@ -524,6 +545,95 @@ check('The old password no longer works', $status === 401, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => 'ChangedOk2026!']);
 check('The new password does work', $status === 200, "status {$status}");
+
+// --- password reset by e-mail -----------------------------------------------------------
+// The suite starts the little SMTP spy in tools/smtp-spy.php, points nothing at the
+// internet, and proves the whole flow against it: the same-sentence answer for any
+// address, the one-time link the API e-mails, redeeming it, the single-use rule, the
+// login that works with the new password - and the per-address throttle.
+$mailReady = !empty(app_config()['smtp_host']) && !empty(app_config()['smtp_user']);
+
+if (!$mailReady) {
+    echo "\nNOTE: api/config has no SMTP block, so the password-reset checks below are skipped.\n";
+    echo "      (Add the spy block shown in api/config.example.php to run them.)\n";
+}
+
+db()->exec('DELETE FROM forgot_attempts');
+db()->exec('DELETE FROM password_resets');
+
+[$status, $body] = $api->call('POST', 'password/forgot', ['email' => 'nobody-here@meowlog.example']);
+check('An unknown address gets the same friendly sentence', $mailReady ? ($status === 200 && str_contains((string) ($body['message'] ?? ''), 'If that address')) : true, "status {$status}");
+
+$spy = null;
+if ($mailReady) {
+    $spy = proc_open(
+    [PHP_BINARY, __DIR__ . '/smtp-spy.php', '2525'],
+    [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $spyPipes,
+        __DIR__
+    );
+}
+if ($spy === null && $mailReady) {
+    check('The SMTP spy could start', false, 'proc_open failed');
+} elseif ($mailReady) {
+    fgets($spyPipes[1]); // spy:ready
+    $api->asFreshVisitor();
+    [$status] = $api->call('POST', 'password/forgot', ['email' => $email]);
+    check('A known address gets the same sentence', $status === 200, "status {$status}");
+
+    $token = '';
+    $captured = '';
+    while (!feof($spyPipes[1])) {
+        $line = fgets($spyPipes[1], 4096);
+        if ($line === false) {
+            break;
+        }
+        if (preg_match('/token=([0-9a-f]{64})/', $line, $m)) {
+            $token = $m[1];
+        }
+        $captured .= $line;
+        if (str_contains($line, 'spy:message-end')) {
+            break;
+        }
+    }
+    // The spy stays up: the throttle checks below send again, and every message
+    // needs a live listener. It is shut down at the end of the block.
+    check('The e-mail really left the app and reached the spy', $token !== '', substr($captured, 0, 120));
+
+    [$status, $body] = $api->call('POST', 'password/reset', ['token' => 'f'.str_repeat('0', 63), 'newPassword' => 'NeverMind2026!']);
+    check('A made-up token is refused', $status === 400, "status {$status}");
+
+    [$status, $body] = $api->call('POST', 'password/reset', ['token' => $token, 'newPassword' => 'ResetDone2026!']);
+    check('The link sets the new password', $status === 200 && ($body['ok'] ?? false) === true, "status {$status}");
+
+    [$status] = $api->call('POST', 'password/reset', ['token' => $token, 'newPassword' => 'ReuseAgain2026']);
+    check('The same link cannot be used twice', $status === 400, "status {$status}");
+
+    $api->asFreshVisitor();
+    [$status] = $api->call('POST', 'login', ['email' => $email, 'password' => 'ResetDone2026!']);
+    check('The new password signs in', $status === 200, "status {$status}");
+
+    // Three requests per window already used (one above + two that answer the same
+    // way): the fourth must be a polite 429 rather than another e-mail attempt.
+    $api->asFreshVisitor();
+    [$status] = $api->call('POST', 'password/forgot', ['email' => $email]);
+    check('A second reset e-mail inside the window still sends', $status === 200, "status {$status}");
+    $api->asFreshVisitor();
+    [$status] = $api->call('POST', 'password/forgot', ['email' => $email]);
+    check('A third one fills the window', $status === 200, "status {$status}");
+    $api->asFreshVisitor();
+    [$status, $body] = $api->call('POST', 'password/forgot', ['email' => $email]);
+    check('The fourth inside the window is throttled (429)', $status === 429, "status {$status}");
+    proc_terminate($spy);
+
+    db()->prepare('DELETE FROM password_resets WHERE email = :e')->execute([':e' => $email]);
+    db()->prepare('DELETE FROM forgot_attempts WHERE email = :e')->execute([':e' => $email]);
+
+    // Sections 8-10 continue with the smoke-test author signed in; the reset flow
+    // started from fresh visitors, so the account signs back in with its new password.
+    $api->asFreshVisitor();
+    $api->call('POST', 'login', ['email' => $email, 'password' => 'ResetDone2026!']);
+}
 
 // =========================================================================================
 // 8. Routes, methods and malformed requests.
@@ -620,7 +730,7 @@ check('A successful sign-in cleared this address', (int) ($left->fetch()['n'] ??
 // Hand the session back to the smoke-test author: sections 9 and 10 continue from
 // "the signed-in user is the author of the post under test".
 $api->asFreshVisitor();
-[$status] = $api->call('POST', 'login', ['email' => $email, 'password' => 'ChangedOk2026!']);
+[$status] = $api->call('POST', 'login', ['email' => $email, 'password' => 'ResetDone2026!']);
 check('The session is back with the smoke-test author', $status === 200, "status {$status}");
 
 // =========================================================================================

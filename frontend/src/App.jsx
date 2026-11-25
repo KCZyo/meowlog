@@ -25,6 +25,8 @@ import PostPage from './pages/PostPage.jsx';
 import EditPostPage from './pages/EditPostPage.jsx';
 import AdminPage from './pages/AdminPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 const theme = {
@@ -126,6 +128,8 @@ export default function App() {
               <Route path="/timeline" element={<TimelinePage user={user} />} />
               <Route path="/signin" element={<SignInPage onSignedIn={setUser} />} />
               <Route path="/register" element={<RegisterPage onSignedIn={setUser} />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/u/:username" element={<ProfilePage user={user} />} />
               <Route path="/me" element={<MePage user={user} sessionLoaded={sessionLoaded} />} />

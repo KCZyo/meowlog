@@ -157,6 +157,145 @@ function handle_login(array $body): array
     ];
 }
 
+// --- password reset by e-mail ---------------------------------------------------------
+// A forgotten password is the one authentication path where the account itself cannot
+// prove anything, so proof moves to something only the account owner should hold: the
+// mailbox. The flow is the standard one-time token: request -> e-mailed link holding a
+// random token -> redeem with a new password. Design decisions written into the code:
+//  - the database stores ONLY sha256(token); the raw token exists just inside the link;
+//  - the response to a request is identical whether or not the address is registered
+//    (the same enumeration rule as login), so requests themselves are rate-limited;
+//  - a row is deleted the moment it redeems (single use) and older rows for the same
+//    address when a newer request replaces them (the newest link is the live one).
+
+const RESET_WINDOW_SECONDS = 900;  // same window as the login throttle
+const RESET_MAX_REQUESTS = 3;      // reset e-mails per address per window
+const RESET_TOKEN_LIFETIME = 3600; // one hour
+
+/** 429 while this address is asking for reset links too often. */
+function forgot_attempt_guard(string $email): void
+{
+    if ($email === '') {
+        return;
+    }
+    db()->prepare('DELETE FROM forgot_attempts WHERE attempted_at < :cutoff')
+        ->execute([':cutoff' => time() - RESET_WINDOW_SECONDS]);
+
+    $statement = db()->prepare(
+        'SELECT COUNT(1) AS n FROM forgot_attempts WHERE email = :email AND attempted_at >= :since'
+    );
+    $statement->execute([':email' => $email, ':since' => time() - RESET_WINDOW_SECONDS]);
+    if ((int) ($statement->fetch()['n'] ?? 0) >= RESET_MAX_REQUESTS) {
+        throw new ApiException('Too many reset requests for this address. Please wait about 15 minutes.', 429);
+    }
+}
+
+/** POST password/forgot: e-mail a one-time link. Always answers the same way. */
+function handle_password_forgot(array $body): array
+{
+    if (!mail_configured()) {
+        // Deliberate rather than silently pretending: the About page explains that a
+        // moderator resets passwords while e-mail is not switched on.
+        throw new ApiException('Password reset by e-mail is not switched on yet. Please ask a moderator to reset it for you.', 503);
+    }
+
+    $email = strtolower(trim(body_string($body, 'email')));
+    if ($email === '') {
+        throw new ApiException('Please fill in your email address.', 400);
+    }
+    forgot_attempt_guard($email);
+    db()->prepare('INSERT INTO forgot_attempts (email, attempted_at) VALUES (:email, :when)')
+        ->execute([':email' => $email, ':when' => time()]);
+
+    // Sweep anything expired, then look up the account.
+    db()->prepare('DELETE FROM password_resets WHERE expires_at < :now')
+        ->execute([':now' => time()]);
+
+    $statement = db()->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+    $statement->execute([':email' => $email]);
+    if ($statement->fetch() !== false) {
+        $token = bin2hex(random_bytes(32));
+
+        // The newest link replaces older ones for the same address.
+        db()->prepare('DELETE FROM password_resets WHERE email = :email')
+            ->execute([':email' => $email]);
+        db()->prepare('INSERT INTO password_resets (email, token_hash, expires_at, created_at) VALUES (:email, :token_hash, :expires_at, :created_at)')
+            ->execute([
+                ':email' => $email,
+                ':token_hash' => hash('sha256', $token),
+                ':expires_at' => time() + RESET_TOKEN_LIFETIME,
+                ':created_at' => time(),
+            ]);
+
+        $config = app_config();
+        $link = rtrim((string) ($config['app_url'] ?? ''), '/') . '/reset-password?token=' . $token;
+        $sent = send_mail(
+            $email,
+            'MeowLog password reset',
+            "Hi,\n\n"
+            . "Someone asked to reset the password for the MeowLog account " . $email . ".\n"
+            . "Open this link within one hour to choose a new password:\n\n"
+            . $link . "\n\n"
+            . "If you did not ask for this, nothing needs doing - the link simply expires\n"
+            . "and your current password stays as it is.\n\n"
+            . "-- the MeowLog cats \xF0\x9F\x90\x88"
+        );
+        if (!$sent) {
+            // The row exists but no mail left the server: fail honestly, otherwise the
+            // user waits forever for an e-mail that will never arrive.
+            db()->prepare('DELETE FROM password_resets WHERE email = :email')->execute([':email' => $email]);
+            throw new ApiException('The reset e-mail could not be sent right now. Please try again, or ask a moderator.', 502);
+        }
+    }
+
+    // Same sentence on every path: registered or not, sent or swallowed.
+    return ['ok' => true, 'message' => 'If that address has a MeowLog account, a reset link is on its way. Check your inbox (and the junk folder).'];
+}
+
+/** POST password/reset: redeem the token from the link, set the new password. */
+function handle_password_reset(array $body): array
+{
+    $token = trim(body_string($body, 'token'));
+    $replacement = body_string($body, 'newPassword');
+
+    $problem = validate_password($replacement);
+    if ($problem !== null) {
+        throw new ApiException($problem, 400);
+    }
+    if (!ctype_xdigit($token) || strlen($token) !== 64) {
+        // Shape check before the database: keeps junk off the table lookup. The
+        // message deliberately does not distinguish "wrong" from "expired".
+        throw new ApiException('That reset link is not valid. It may have been used already, expired, or been mistyped - please request a new one.', 400);
+    }
+
+    $statement = db()->prepare(
+        'SELECT id, email FROM password_resets WHERE token_hash = :token_hash AND expires_at >= :now LIMIT 1'
+    );
+    $statement->execute([':token_hash' => hash('sha256', $token), ':now' => time()]);
+    $row = $statement->fetch();
+    if ($row === false) {
+        throw new ApiException('That reset link is not valid. It may have been used already, expired, or been mistyped - please request a new one.', 400);
+    }
+
+    $statement = db()->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+    $statement->execute([':email' => $row['email']]);
+    $user = $statement->fetch();
+    if ($user === false) {
+        throw new ApiException('That reset link is not valid. It may have been used already, expired, or been mistyped - please request a new one.', 400);
+    }
+
+    db()->prepare('UPDATE users SET password_hash = :password_hash WHERE id = :id')
+        ->execute([':password_hash' => password_hash($replacement, PASSWORD_BCRYPT), ':id' => (int) $user['id']]);
+
+    // Single use: whatever happened to the password, the link is spent now.
+    db()->prepare('DELETE FROM password_resets WHERE id = :id')->execute([':id' => (int) $row['id']]);
+
+    // Any stale failed-login cooldown for the address is cleared with the new password.
+    clear_login_failures((string) $row['email']);
+
+    return ['ok' => true, 'message' => 'New password saved. You can sign in with it now.'];
+}
+
 /**
  * POST password: used by the /settings page. The current password has to be correct
  * before the new hash is written, then the session id is replaced again.

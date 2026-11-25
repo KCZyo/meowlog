@@ -3,7 +3,9 @@
 > 兩段：A 你喺 WinSCP/phpMyAdmin 做嘅事（或者叫 agent 直接 SFTP 上，方法一樣）；B 上傳完成之後嘅 remote 驗證。
 > 全部檔案已經 staging 喺 `MeowLogApp\_deploy\`，直接喺 WinSCP 拖，唔好由 project 其他位置拖（避免拖錯 dist 舊版或者 config.local.php）。
 >
-> **目前狀態（2026-11-25）：已完整上過，全部 B 验证 PASS。** site = `https://w26047798.nuwebspace.co.uk`，DB 已跑过 schema + seed + `migrate-v2-admin.sql` + `migrate-v3.sql` + `migrate-v4.sql`（v4 = post_likes + post_comments 兩張表），SW 版本 `meowlog-v11`（v11 = timeline card 顯示 comment 數；v10 = likes + comments 後端；v9 = search/pagination/throttle）。以后每次改 frontend 都照走一次 A2→B。
+> **目前狀態（2026-11-25 更新）：已完整上過，全部 B 验证 PASS。** site = `https://w26047798.nuwebspace.co.uk`，DB 已跑过 schema + seed + `migrate-v2-admin.sql` + `migrate-v3.sql` + `migrate-v4.sql` + `migrate-v5.sql`（v5 = password_resets + forgot_attempts），SW 版本 `meowlog-v12`（v12 = forgot/reset password pages + comment Delete button；v11 = timeline card 顯示 comment 數；v10 = likes + comments 後端）。以后每次改 frontend 都照走一次 A2→B。
+>
+> **2026-11-25 password reset + comment delete 上線實測**：後端 `password/forgot`+`password/reset`（SMTPS 直送 Gmail 465，config.php 內 smtp block）、comment 作者 DELETE、前端 /forgot-password + /reset-password + thread Delete 掣。本地 smoke **145/145**（含 smtp-spy 端到端）、PWA **53/53**、live 真 Gmail：AUTH 235、send_mail true、inject token→redeem 200→reuse 400→新 pw login 200、comment delete 全過（作者 200/陌生人 403/mine flag）。maildemo_tmp 已清，DB 返 4 users/8 posts/6 comments。
 
 > **2026-11-25 comment 功能上線實測**：後端 `posts/{id}/comments`（GET/POST）+ `attach_comment_counts`、前端 PostCard 💬 計數 link、seed-demo.sql 已加入 6 個 demo comments。本地 smoke **131/131**、PWA **53/53**、live ladder **10/10**（posts 全部帶 commentCount、post7=2 replies、stale bundle 已删）。**注意：live DB 嘅 comment 係經 API 加嘅，唔係 seed import；如果 ever re-seed，先清 post_comments 再 import，唔係 UNIQUE id 會撞。**
 
@@ -21,7 +23,7 @@
    - `_deploy\api` 成個 folder → 放 web root，變成 `api\`
    - 上傳 `_deploy\api\config.nuwebspace.php` 去 `api\`，然後 **rename 做 `config.php`**
 3. **上傳 web root 頂層兩個 hidden dot file**（WinSCP 要 Show hidden files 先搶得到）：
-   - `_deploy\webroot\.htaccess` → web root 頂層（SPA deep-link fallback：Rewrite 到 index.html + `ErrorDocument 404 /index.html`）
+   - `_deploy\webroot\.htaccess` → web root 頂層（SPA deep-link fallback：Rewrite 到 index.html + `ErrorDocument 404 /index.html`）。呢個檔嘅 canonical copy 而家喺 `deploy\webroot.htaccess`（repo 入面），唔好再淨係靠 _deploy（re-stage 會 rmtree webroot）
    - **已實證**：呢個 host 雖然前面有 nginx，但 per-directory `.htaccess` 真係俾 Apache 讀 — `api\.htaccess` 嘅 deny rule 實測回 403，web root fallback 實測 deep link 200。之前「nginx 所以 htaccess 冇用」嘅擔心係多慮。
    - 同時確保 web root 冇旧 `.htaccess` 留低打交
 4. **唔好上傳**：`api\config.local.php`、`api\config.nuwebspace.php`（原名）、`node_modules`、`frontend\src`、OneDrive copy。`_deploy\` 已經係剔好嘅 copy。
