@@ -16,6 +16,9 @@
 
 declare(strict_types=1);
 
+/** Hard cap on the moderation list - the demo set is small, but stay bounded. */
+const ADMIN_POSTS_LIMIT = 200;
+
 /** GET admin/posts: everything, newest first, hidden included, plus the counts. */
 function handle_admin_posts(): array
 {
@@ -28,7 +31,7 @@ function handle_admin_posts(): array
          ORDER BY p.created_at DESC, p.id DESC
          LIMIT :limit'
     );
-    $statement->bindValue(':limit', TIMELINE_LIMIT, PDO::PARAM_INT);
+    $statement->bindValue(':limit', ADMIN_POSTS_LIMIT, PDO::PARAM_INT);
     $statement->execute();
 
     $counts = db()->query(

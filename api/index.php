@@ -19,6 +19,11 @@
  *   PUT    api/index.php?meowlog_route=admin/posts/7/status   -> handle_admin_post_status(7, ...)
  *   DELETE api/index.php?meowlog_route=admin/posts/7          -> handle_admin_post_delete(7)
  *
+ *   GET    api/index.php?meowlog_route=posts/12/comments  -> the comment thread
+ *   POST   api/index.php?meowlog_route=posts/12/comments  -> add a comment
+ *   POST   api/index.php?meowlog_route=posts/12/like      -> like
+ *   DELETE api/index.php?meowlog_route=posts/12/like      -> unlike
+ *
  * Nothing here prints HTML or error details: answers are JSON only.
  */
 
@@ -33,6 +38,7 @@ require __DIR__ . '/src/handlers/posts.php';  // also provides POST_FIELDS + pos
 require __DIR__ . '/src/handlers/users.php';
 require __DIR__ . '/src/handlers/auth.php';
 require __DIR__ . '/src/handlers/admin.php';
+require __DIR__ . '/src/handlers/engagement.php'; // likes + comments
 
 // JSON everywhere, and nothing about the API may be cached - not by the browser,
 // not by a proxy, not by the service worker.
@@ -87,6 +93,11 @@ function route_requires_login(string $method, array $segments): bool
     if ($resource === 'posts') {
         return ($method === 'POST' && $argument === null)
             || ($argument !== null && in_array($method, ['PUT', 'DELETE'], true));
+    }
+    // Engagement routes have a third segment (posts/12/like, posts/12/comments):
+    // writing needs a session; reading the comment thread does not.
+    if ($resource === 'posts' && count($segments) === 3 && $method !== 'GET') {
+        return true;
     }
     return false;
 }
@@ -158,7 +169,7 @@ function dispatch(string $method, array $segments, array $body): array
         case 'posts':
             if ($argument === null) {
                 if ($method === 'GET') {
-                    return handle_posts_list();
+                    return handle_posts_list($_GET);
                 }
                 if ($method === 'POST') {
                     return handle_posts_create($body);
@@ -208,6 +219,13 @@ try {
 
     $body = ($method === 'POST' || $method === 'PUT') ? read_json_body() : [];
 
+    // Brute-force guard runs before the handler: while a sign-in is rate-limited not
+    // even the credentials are checked, so a grinding script gets 429 for free
+    // (see login_attempt_guard in auth.php).
+    if (($segments[0] ?? '') === 'login') {
+        login_attempt_guard(strtolower(trim(body_string($body, 'email'))));
+    }
+
     if ($segments !== [] && $segments[0] === 'admin') {
         // admin routes carry more than two parts, so they are checked here instead
         // of by the two-segment rule below.
@@ -215,7 +233,28 @@ try {
         return;
     }
 
-    if ($segments === [] || count($segments) > 2) {
+    if ($segments === []) {
+        throw new ApiException('Unknown API route.', 404);
+    }
+
+    // Three-segment engagement routes: posts/{id}/like and posts/{id}/comments.
+    if (count($segments) === 3 && $segments[0] === 'posts') {
+        $postId = require_numeric_id($segments[1]);
+        $sub = $segments[2];
+        if ($sub === 'like') {
+            require_method($method, ['POST', 'DELETE']);
+            json_response($method === 'POST' ? handle_like_add($postId) : handle_like_remove($postId));
+            return;
+        }
+        if ($sub === 'comments') {
+            require_method($method, ['GET', 'POST']);
+            json_response($method === 'GET' ? handle_comments_list($postId) : handle_comment_create($postId, $body));
+            return;
+        }
+        throw new ApiException('Unknown API route.', 404);
+    }
+
+    if (count($segments) > 2) {
         throw new ApiException('Unknown API route.', 404);
     }
 

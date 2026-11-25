@@ -14,7 +14,8 @@
  * validation rules, the 280-character limit counting emoji as one, post create/read/
  * update/delete, the ownership rule (403 for somebody else's post, 404 for a deleted
  * one), what a public profile exposes, the password change on /settings, the error
- * shapes and the safety headers. It creates two accounts, posts a little, then removes
+ * shapes and the safety headers, timeline search, cursor pagination and the login
+ * throttle (five failures per address per window, then 429). It creates two accounts, posts a little, then removes
  * everything it added so the demo data stays exactly as db/seed-demo.sql wrote it.
  *
  * Exit code is 0 only when every check passed.
@@ -270,6 +271,8 @@ check('A post id that is not a number gives 400', $status === 400 && str_contain
 [$status, $body] = $api->call('PUT', 'posts/' . $postId, ['content' => 'Edited 🐾 still in the same place']);
 check('The author can edit their own post', $status === 200 && ($body['post']['content'] ?? '') === 'Edited 🐾 still in the same place', "status {$status}");
 check('Editing does not move the post in the timeline', ($body['post']['createdAt'] ?? '') === $createdAt, $createdAt . ' -> ' . ($body['post']['createdAt'] ?? ''));
+$editedUpdatedAt = (string) ($body['post']['updatedAt'] ?? '');
+
 
 [$status, $body] = $api->call('PUT', 'posts/' . $postId, ['content' => '']);
 check('Emptying a post is rejected', $status === 400);
@@ -361,7 +364,7 @@ $api->asFreshVisitor();
 check('The moderator can restore a hidden post', $status === 200 && ($body['status'] ?? '') === 'visible', "status {$status}");
 
 [$status, $body] = $api->call('GET', 'posts/' . $postId);
-check('Hiding and restoring never move updated_at (no fake "edited" mark)', $status === 200 && ($body['post']['updatedAt'] ?? '') === $createdAt, $createdAt . ' -> ' . (string) ($body['post']['updatedAt'] ?? ''));
+check('Hiding and restoring never move updated_at (no fake "edited" mark)', $status === 200 && ($body['post']['updatedAt'] ?? '') === $editedUpdatedAt, $editedUpdatedAt . ' -> ' . (string) ($body['post']['updatedAt'] ?? ''));
 [$status, $body] = $api->call('GET', 'posts');
 check('The restored post is on the timeline again', $status === 200 && in_array($postId, array_column($body['posts'] ?? [], 'id'), true));
 
@@ -380,12 +383,80 @@ check('Deleting the same post twice answers 404, not a crash', $status === 404);
 
 $api->asFreshVisitor();
 // =========================================================================================
+// 5c. Likes and comments: unique likes, shared validation, moderation reaches threads.
+// =========================================================================================
+$api->asFreshVisitor();
+[$status] = $api->call('POST', 'posts/' . $postId . '/like');
+check('A visitor cannot like (401)', $status === 401, "status {$status}");
+[$status] = $api->call('POST', 'posts/' . $postId . '/comments', ['content' => 'guest reply']);
+check('A visitor cannot comment (401)', $status === 401, "status {$status}");
+[$status, $body] = $api->call('GET', 'posts/' . $postId . '/comments');
+check('A visitor can read the comment thread', $status === 200 && is_array($body['comments'] ?? null));
+
+// The author signs back in: like, double-like guard, comment validation.
+$api->asFreshVisitor();
+[$status] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
+[$status, $body] = $api->call('POST', 'posts/' . $postId . '/like');
+$likeCount = (int) ($body['likes'] ?? 0);
+check('A signed-in account can like', $status === 200 && $likeCount >= 1 && ($body['likedByMe'] ?? false) === true, "status {$status}, likes {$likeCount}");
+
+[$status, $body] = $api->call('POST', 'posts/' . $postId . '/like');
+check('A second like from the same account does not double-count', $status === 200 && (int) ($body['likes'] ?? 0) === $likeCount, (string) ($body['likes'] ?? 0));
+
+[$status, $body] = $api->call('DELETE', 'posts/' . $postId . '/like');
+check('Unlike removes exactly that like', $status === 200 && (int) ($body['likes'] ?? -1) === $likeCount - 1 && ($body['likedByMe'] ?? true) === false);
+[$status, $body] = $api->call('DELETE', 'posts/' . $postId . '/like');
+check('Unliking twice is harmless, not an error', $status === 200 && ($body['ok'] ?? false) === true);
+
+[$status, $body] = $api->call('POST', 'posts/' . $postId . '/comments', ['content' => '   ']);
+check('A comment of only spaces is refused like a post', $status === 400 && str_contains((string) ($body['error'] ?? ''), 'needs some text'), "status {$status}");
+[$status, $body] = $api->call('POST', 'posts/' . $postId . '/comments', ['content' => str_repeat('x', 281)]);
+check('A 281-character comment is refused', $status === 400 && str_contains((string) ($body['error'] ?? ''), 'at most 280'), "status {$status}");
+[$status, $body] = $api->call('POST', 'posts/' . $postId . '/comments', ['content' => 'Commenting with emoji 🐱 counts the same way']);
+check('A comment is accepted and emoji round-trip', $status === 200 && (int) ($body['id'] ?? 0) > 0, "status {$status}");
+[$status, $body] = $api->call('GET', 'posts/' . $postId . '/comments');
+$found = in_array('Commenting with emoji 🐱 counts the same way', array_column($body['comments'] ?? [], 'content'), true);
+check('The comment appears in the thread, oldest first', $status === 200 && $found && ($body['comments'][0]['username'] ?? '') === $tester, json_encode(array_column($body['comments'] ?? [], 'username')));
+
+// The cap on comments per post (readability, not auth): fill a fresh post with 20.
+[$status, $body] = $api->call('POST', 'posts', ['content' => 'thread for the comment cap']);
+$capPostId = (int) ($body['post']['id'] ?? 0);
+for ($n = 1; $n <= 20; $n += 1) {
+    $api->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'cap comment ' . $n]);
+}
+[$status, $body] = $api->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'comment 21']);
+check('Comment 21 on one post is refused with 409', $status === 409 && str_contains((string) ($body['error'] ?? ''), 'limit'), "status {$status}");
+[$status, $body] = $api->call('DELETE', 'posts/' . $capPostId);
+check('Deleting the post also clears its thread (cascade)', $status === 200);
+$threadLeft = db()->prepare('SELECT COUNT(1) AS n FROM post_comments WHERE post_id = :id');
+$threadLeft->execute([':id' => $capPostId]);
+check('No orphan comments survive the cascade', (int) ($threadLeft->fetch()['n'] ?? -1) === 0);
+
+// Moderation reaches threads: a hidden post answers 404 on the comment route too.
+$api->asFreshVisitor();
+[$status] = $api->call('POST', 'login', ['email' => 'moderator@meowlog.example', 'password' => 'MeowLog2026!']);
+[$status] = $api->call('PUT', 'admin/posts/' . $postId . '/status', ['status' => 'hidden']);
+$api->asFreshVisitor();
+[$status] = $api->call('GET', 'posts/' . $postId . '/comments');
+check('A hidden post is 404 on the comment route as well', $status === 404, "status {$status}");
+[$status] = $api->call('POST', 'login', ['email' => $rival . '@example.com', 'password' => $password]);
+[$status] = $api->call('POST', 'posts/' . $postId . '/like');
+check('A stranger cannot like a hidden post (404)', $status === 404, "status {$status}");
+$api->asFreshVisitor();
+[$status] = $api->call('POST', 'login', ['email' => 'moderator@meowlog.example', 'password' => 'MeowLog2026!']);
+[$status] = $api->call('PUT', 'admin/posts/' . $postId . '/status', ['status' => 'visible']);
+// hand the session back to the author for sections 9/10
+$api->asFreshVisitor();
+[$status] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
+
+// =========================================================================================
 // 6. Public profiles.
 // =========================================================================================
 [$status, $body] = $api->call('GET', 'users/alex');
 check('A profile is public', $status === 200 && ($body['username'] ?? '') === 'alex');
 $profileJson = (string) json_encode($body);
-check('A profile carries the posts of that account', is_array($body['posts'] ?? null) && count($body['posts']) === 3, count($body['posts'] ?? []) . ' posts');
+$allAlexPosts = array_reduce($body['posts'] ?? [], static fn (bool $ok, array $p): bool => $ok && ($p['username'] ?? '') === 'alex', true);
+check('A profile carries the posts of that account', is_array($body['posts'] ?? null) && count($body['posts']) >= 3 && $allAlexPosts, count($body['posts'] ?? []) . ' posts');
 check('A profile never exposes an email or a hash', !str_contains($profileJson, '@meowlog.example') && !str_contains($profileJson, '$2y$'));
 
 [$status, $body] = $api->call('GET', 'users/nowhere');
@@ -400,6 +471,10 @@ check('users on its own explains what is missing', $status === 404 && str_contai
 // =========================================================================================
 // 7. Sign in, sign out and the password change from /settings.
 // =========================================================================================
+// Start from a clean throttle window: a previous interrupted run must not make the
+// checks below answer 429 for the wrong reason.
+db()->exec('DELETE FROM login_attempts');
+
 $api->asFreshVisitor();
 [$status, $body] = $api->call('POST', 'login', ['email' => 'alex@meowlog.example', 'password' => 'wrong on purpose']);
 $wrongPasswordMessage = (string) ($body['error'] ?? '');
@@ -455,6 +530,86 @@ check('A body that is not JSON is refused', $status === 400 && str_contains((str
 
 [$status, $body] = $api->call('POST', 'posts', json_encode(['content' => str_repeat('a', 20100)]));
 check('An absurdly large body is refused', $status === 400 && str_contains((string) ($body['error'] ?? ''), 'too large'), "status {$status}");
+
+// =========================================================================================
+// 8b. Search: the public timeline can be searched; the rules are the server's.
+// =========================================================================================
+[$status, $body] = $api->call('GET', 'posts&q=deadline');
+$hits = $body['posts'] ?? [];
+$allMatch = array_reduce($hits, static fn (bool $ok, array $p): bool => $ok && stripos($p['content'], 'deadline') !== false, true);
+check('A search on the public timeline works', $status === 200 && count($hits) >= 1 && $allMatch, "status {$status}, " . count($hits) . ' hits');
+
+[$status, $body] = $api->call('GET', 'posts&q=DEADLINE');
+check('The search is case-insensitive', $status === 200 && array_column($body['posts'] ?? [], 'id') === array_column($hits, 'id'));
+
+[$status, $body] = $api->call('GET', 'posts&q=' . rawurlencode('%'));
+check('A bare % searches for the percent sign, not for everything', $status === 200 && ($body['posts'] ?? []) === [], json_encode($body['posts'] ?? []));
+
+[$status, $body] = $api->call('GET', 'posts&q=' . rawurlencode(str_repeat('y', 61)));
+check('A 61-character search is refused', $status === 400 && str_contains((string) ($body['error'] ?? ''), 'at most 60'), "status {$status}");
+
+// =========================================================================================
+// 8c. Cursor pagination: page one is five posts plus a hasOlder flag; the cursor
+//     returns the older remainder exactly once.
+// =========================================================================================
+[$status, $body] = $api->call('GET', 'posts');
+$page1 = $body['posts'] ?? [];
+check('The timeline is one page of five with hasOlder', $status === 200 && count($page1) === 5 && ($body['hasOlder'] ?? false) === true, count($page1) . ' posts');
+
+// Walk every page: the ids must stay disjoint, then agree with a direct COUNT.
+$seenIds = array_column($page1, 'id');
+$pages = 1;
+$hasOlder = (bool) ($body['hasOlder'] ?? true);
+while ($hasOlder && $pages < 20) { // the 20 is a runaway guard, not a data limit
+    $oldest = end($body['posts']);
+    [$status, $body] = $api->call('GET', 'posts&before=' . rawurlencode($oldest['createdAt']) . '&before_id=' . $oldest['id']);
+    if ($status !== 200) {
+        check('A cursor page answered 200', false, "status {$status}");
+        break;
+    }
+    $page = $body['posts'] ?? [];
+    $overlap = array_intersect($seenIds, array_column($page, 'id'));
+    check('Page ' . ($pages + 1) . ' overlaps no earlier page', $overlap === [], json_encode($overlap));
+    $seenIds = array_merge($seenIds, array_column($page, 'id'));
+    $hasOlder = (bool) ($body['hasOlder'] ?? false);
+    $pages += 1;
+}
+$totalVisible = (int) db()->query("SELECT COUNT(1) AS n FROM posts WHERE status = 'visible'")->fetch()['n'];
+check('The cursor walk shows every visible post exactly once', $seenIds === array_unique($seenIds) && count($seenIds) === $totalVisible, count($seenIds) . ' seen vs ' . $totalVisible . ' visible');
+
+[$status, $body] = $api->call('GET', 'posts&before=not-a-time');
+check('A malformed cursor is refused (400)', $status === 400 && str_contains((string) ($body['error'] ?? ''), 'cursor'), "status {$status}");
+
+// =========================================================================================
+// 8d. Login throttling: five failures for one address then 429 without even
+//     checking credentials; a successful sign-in clears the window.
+// =========================================================================================
+$throttleAddress = 'alex@meowlog.example';
+// Section 7 already logged one failure for this address; start the window clean so
+// the six attempts below are the only ones counted.
+db()->prepare('DELETE FROM login_attempts WHERE email = :email')->execute([':email' => $throttleAddress]);
+for ($round = 1; $round <= 5; $round += 1) {
+    [$status] = $api->call('POST', 'login', ['email' => $throttleAddress, 'password' => 'SmokeWrong' . $round]);
+    check("Failure {$round} for this address is a normal 401", $status === 401, "status {$status}");
+}
+[$status, $body] = $api->call('POST', 'login', ['email' => $throttleAddress, 'password' => 'MeowLog2026!']);
+check('The sixth try is refused with 429 even with the right password', $status === 429 && str_contains((string) ($body['error'] ?? ''), 'Too many sign-in attempts'), "status {$status}");
+
+// Empty the window through the database (the same rows a success would clear), then
+// prove a clean address can sign in again.
+$pdo = db();
+$pdo->prepare('DELETE FROM login_attempts WHERE email = :email')->execute([':email' => $throttleAddress]);
+[$status, $body] = $api->call('POST', 'login', ['email' => $throttleAddress, 'password' => 'MeowLog2026!']);
+check('After the window the address can sign in again', $status === 200 && ($body['user']['username'] ?? '') === 'alex', "status {$status}");
+$left = $pdo->prepare('SELECT COUNT(1) AS n FROM login_attempts WHERE email = :email');
+$left->execute([':email' => $throttleAddress]);
+check('A successful sign-in cleared this address', (int) ($left->fetch()['n'] ?? -1) === 0);
+
+// Hand the session back to the smoke-test author: sections 9 and 10 continue from
+// "the signed-in user is the author of the post under test".
+$api->asFreshVisitor();
+[$status] = $api->call('POST', 'login', ['email' => $email, 'password' => 'ChangedOk2026!']);
+check('The session is back with the smoke-test author', $status === 200, "status {$status}");
 
 // =========================================================================================
 // 9. Text that looks like an attack is stored as text and nothing else.

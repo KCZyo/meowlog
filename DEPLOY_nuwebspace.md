@@ -3,7 +3,7 @@
 > 兩段：A 你喺 WinSCP/phpMyAdmin 做嘅事（或者叫 agent 直接 SFTP 上，方法一樣）；B 上傳完成之後嘅 remote 驗證。
 > 全部檔案已經 staging 喺 `MeowLogApp\_deploy\`，直接喺 WinSCP 拖，唔好由 project 其他位置拖（避免拖錯 dist 舊版或者 config.local.php）。
 >
-> **目前狀態（2026-11-24）：已经完整上过一次，全部 B 验证 PASS。** site = `https://w26047798.nuwebspace.co.uk`，DB 已跑过 schema + seed + `migrate-v2-admin.sql`，SW 版本 `meowlog-v8`。以后每次改 frontend 都照走一次 A2→B。
+> **目前狀態（2026-11-25）：已完整上過，全部 B 验证 PASS。** site = `https://w26047798.nuwebspace.co.uk`，DB 已跑过 schema + seed + `migrate-v2-admin.sql` + `migrate-v3.sql` + `migrate-v4.sql`（v4 = post_likes + post_comments 兩張表），SW 版本 `meowlog-v10`（likes + comments；v9 = search/pagination/throttle）。以后每次改 frontend 都照走一次 A2→B。
 
 ## A. 上傳步驟（順序唔好亂）
 
@@ -11,6 +11,7 @@
 1. phpMyAdmin（nuwebspace panel）→ 選 database `w26047798` → SQL tab：
    - **新 database**：貼 `db\schema-nuwebspace.sql` 全文 → Go，再貼 `db\seed-demo.sql`（4 個 demo 帳戶 alex/mia/sam/moderator + 8 個 post，錄影直接用）
    - **已經有 v1 數據**（之前上過無 admin 版）：貼 `db\migrate-v2-admin.sql` → Go（ADD 兩個 column + 加 moderator 帳戶；唔會刪數據）。呢檔唔可以跑两次，column 已存在會報錯 — 正常。
+   - **已經有 v2 數據（2026-11-25 加）**：貼 `db\migrate-v3.sql` 再貼 `db\migrate-v4.sql` → Go（全部係 CREATE TABLE IF NOT EXISTS；可以重複跑，冇風險）。
 2. WinSCP 連到 site root（public_html）：
    - `_deploy\webroot\` 入面全部 → 放到 web root 頂層（index.html、assets\、pwa-icons\、manifest.webmanifest、offline.html、sw.js）
      **留意：pwa-icons 個 FOLDER 要真係上咗去**（之前試過淨係拖檔案漏咗 folder → icon 404 唔俾 install）

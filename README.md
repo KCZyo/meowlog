@@ -35,7 +35,7 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         97 checks against a running API
+  smoke-api.php         130 checks against a running API
   verify-pwa.mjs        53 checks against the built app in real Chrome
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
   db-cleanup.php        look inside the database / remove smoke-test leftovers
@@ -217,7 +217,8 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**97 checks, 97 passed**.
+**130 checks, 130 passed** (it also covers search, cursor
+pagination, the login throttle, likes, comments and the cascade cleanup).
 
 ### The PWA
 
@@ -316,12 +317,16 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
 
 ## 9. Known limits
 
-- No comments, likes, private messages or image uploads: they are out of scope for this
-  coursework, and emoji are typed as text rather than picked from a library.
+- No private messages, user blocks or image uploads. Likes and comments DO exist
+  (v4: one like per account per post enforced by a UNIQUE key, comments share the
+  280-code-point rule and are capped at 20 per post for readability); follow graphs,
+  replies-to-replies and a report queue are out of scope and written up in the report.
 - Posts are plain text. React renders the content as a text child, so markup typed into a
   post stays harmless text - the API stores it exactly as it arrived.
-- One shared timeline showing the newest 50 posts; there is no pagination, search or feed
-  of your own.
+- One shared timeline. It is paginated with a cursor (five posts per page plus an
+  "Older posts" button) and searchable with `?q=` over post text. There is no feed
+  of your own and no follow graph - that gap versus real microblogs is written up
+  deliberately in the coursework report, not hidden.
 - Moderation covers hide / restore / delete only. Banning accounts, a report queue and an
   audit log of moderation actions are natural next steps but were left out on purpose to
   keep the extension explainable.

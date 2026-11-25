@@ -9,8 +9,10 @@
 // wondering what happened to it.
 // =====================================================================================
 
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from '@emotion/styled';
+import { likePost, unlikePost } from '../api.js';
 
 const Card = styled.article`
   background: var(--meow-surface);
@@ -100,6 +102,21 @@ const DeleteButton = styled.button`
   }
 `;
 
+// The like button lives on every card, not only the author's: it is the one write
+// everybody signed-in can make on anyone's post. likedByMe decides the fill.
+const LikeButton = styled.button`
+  ${actionBase}
+  background: ${(props) => (props.$liked ? 'var(--meow-accent)' : 'var(--meow-surface)')};
+  color: ${(props) => (props.$liked ? 'var(--meow-text)' : 'var(--meow-primary)')};
+  border-color: var(--meow-accent);
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    background: var(--meow-accent);
+    color: var(--meow-text);
+  }
+`;
+
 /** The API sends "YYYY-MM-DD HH:MM:SS"; make it readable without a date library. */
 export function formatDateTime(value) {
   const date = new Date(value.replace(' ', 'T'));
@@ -118,6 +135,28 @@ export default function PostCard({ post, user, onDelete }) {
   const isOwn = Boolean(user && user.username === post.username);
   const wasEdited = post.updatedAt && post.updatedAt !== post.createdAt;
   const isHidden = post.status === 'hidden';
+
+  // Local mirror of the server's like state: the API answer carries the fresh
+  // count, so the card never has to reload to stay honest.
+  const [likes, setLikes] = useState(post.likes ?? 0);
+  const [liked, setLiked] = useState(Boolean(post.likedByMe));
+  const [likeBusy, setLikeBusy] = useState(false);
+  const [likeError, setLikeError] = useState('');
+
+  async function toggleLike() {
+    if (likeBusy) return;
+    setLikeBusy(true);
+    setLikeError('');
+    try {
+      const answer = liked ? await unlikePost(post.id) : await likePost(post.id);
+      setLikes(answer.likes);
+      setLiked(answer.likedByMe);
+    } catch (problem) {
+      setLikeError(problem.message);
+    } finally {
+      setLikeBusy(false);
+    }
+  }
 
   return (
     <Card
@@ -138,6 +177,27 @@ export default function PostCard({ post, user, onDelete }) {
       {isHidden && <HiddenBadge role="status">Hidden by a moderator</HiddenBadge>}
 
       <Body>{post.content}</Body>
+
+      {likeError && (
+        <p role="alert" style={{ color: 'var(--meow-error)', margin: '8px 0 0' }}>{likeError}</p>
+      )}
+
+      <Actions>
+        {user ? (
+          <LikeButton
+            type="button"
+            $liked={liked}
+            onClick={toggleLike}
+            disabled={likeBusy}
+            aria-pressed={liked}
+            aria-label={liked ? `Unlike the post from ${post.username}` : `Like the post from ${post.username}`}
+          >
+            {liked ? '💛 Liked' : '🤍 Like'} · {likes}
+          </LikeButton>
+        ) : (
+          likes > 0 && <span aria-label={`${likes} likes`}>💛 {likes}</span>
+        )}
+      </Actions>
 
       {isOwn && (
         <Actions>

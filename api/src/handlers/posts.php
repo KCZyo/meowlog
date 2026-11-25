@@ -11,8 +11,14 @@
 
 declare(strict_types=1);
 
-/** Newest N posts on the public timeline. */
-const TIMELINE_LIMIT = 50;
+/** Posts per page on the public timeline (page 1, then cursor pages). */
+const TIMELINE_PAGE = 5;
+
+/** Hard cap on one search answer, so LIKE results stay bounded. */
+const SEARCH_LIMIT = 50;
+
+/** Longest search phrase accepted (code points). */
+const MAX_SEARCH_LENGTH = 60;
 
 /** Newest N posts on a profile page. */
 const USER_POST_LIMIT = 100;
@@ -40,22 +46,109 @@ function post_rows(array $rows): array
     );
 }
 
-/** GET posts: the public timeline, newest first. */
-function handle_posts_list(): array
+/**
+ * GET posts: the public timeline, newest first, one page at a time.
+ *
+ * Pagination uses a cursor (the created_at + id of the oldest post already shown)
+ * instead of OFFSET: with a feed that grows at the top, OFFSET pages shift
+ * underneath the reader and can show the same post twice. The pair
+ * (created_at, id) is exactly what ORDER BY sorts on, so the cursor and the
+ * index idx_posts_timeline agree.
+ *
+ * A q parameter switches to search over the same visible-only rule.
+ */
+function handle_posts_list(array $query = []): array
 {
-    // Moderated posts are simply not part of the public timeline.
+    $search = trim((string) ($query['q'] ?? ''));
+    if ($search !== '') {
+        if (mb_strlen($search, 'UTF-8') > MAX_SEARCH_LENGTH) {
+            throw new ApiException('A search is at most 60 characters.', 400);
+        }
+        return search_posts($search);
+    }
+
+    [$cursorAt, $cursorId] = read_timeline_cursor($query);
+
+    $where = 'WHERE p.status = \'visible\'';
+    if ($cursorAt !== null) {
+        // :cursor_at and :cursor_at_same are the same value in two placeholders:
+        // with emulated prepares switched off, MariaDB refuses a named parameter
+        // that appears twice in one statement.
+        $where .= ' AND (p.created_at < :cursor_at OR (p.created_at = :cursor_at_same AND p.id < :cursor_id))';
+    }
+
+    // One extra row is fetched only to learn whether an older page exists.
     $statement = db()->prepare(
         'SELECT ' . POST_FIELDS . '
          FROM posts p
          INNER JOIN users u ON u.id = p.user_id
-         WHERE p.status = \'visible\'
+         ' . $where . '
          ORDER BY p.created_at DESC, p.id DESC
          LIMIT :limit'
     );
-    $statement->bindValue(':limit', TIMELINE_LIMIT, PDO::PARAM_INT);
+    if ($cursorAt !== null) {
+        $statement->bindValue(':cursor_at', $cursorAt);
+        $statement->bindValue(':cursor_at_same', $cursorAt);
+        $statement->bindValue(':cursor_id', $cursorId, PDO::PARAM_INT);
+    }
+    $statement->bindValue(':limit', TIMELINE_PAGE + 1, PDO::PARAM_INT);
     $statement->execute();
 
-    return ['posts' => post_rows($statement->fetchAll())];
+    $rows = $statement->fetchAll();
+    $hasOlder = count($rows) > TIMELINE_PAGE;
+
+    return [
+        'posts' => attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE))),
+        'hasOlder' => $hasOlder,
+    ];
+}
+
+/**
+ * GET posts?q=...: case-insensitive LIKE search over visible posts.
+ *
+ * The LIKE wildcards inside the user's own phrase are escaped, so searching for
+ * "100%" really looks for "100%". At this scale a LIKE scan is fine; an index
+ * (FULLTEXT) is noted in the README as the upgrade path.
+ */
+function search_posts(string $search): array
+{
+    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search) . '%';
+
+    $statement = db()->prepare(
+        'SELECT ' . POST_FIELDS . '
+         FROM posts p
+         INNER JOIN users u ON u.id = p.user_id
+         WHERE p.status = \'visible\' AND p.content LIKE :like
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT :limit'
+    );
+    $statement->bindValue(':like', $like);
+    $statement->bindValue(':limit', SEARCH_LIMIT, PDO::PARAM_INT);
+    $statement->execute();
+
+    return [
+        'posts' => attach_like_counts(post_rows($statement->fetchAll())),
+        'query' => $search,
+    ];
+}
+
+/**
+ * Reads the page cursor (before = created_at, before_id = id). Both parts or
+ * neither - a half cursor is a bug or a probe, never a real request.
+ */
+function read_timeline_cursor(array $query): array
+{
+    $before = (string) ($query['before'] ?? '');
+    $beforeId = (string) ($query['before_id'] ?? '');
+
+    if ($before === '' && $beforeId === '') {
+        return [null, null];
+    }
+    if (preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $before) !== 1 || !ctype_digit($beforeId)) {
+        throw new ApiException('The pagination cursor is not valid.', 400);
+    }
+
+    return [$before, (int) $beforeId];
 }
 
 /**
@@ -86,7 +179,7 @@ function handle_post_get(int $postId): array
         throw new ApiException('Post not found.', 404);
     }
 
-    return ['post' => post_rows([$row])[0]];
+    return ['post' => attach_like_counts(post_rows([$row]))[0]];
 }
 
 /** POST posts: store a new post for the signed-in user and return it. */

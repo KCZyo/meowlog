@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import PostList from '../components/PostList.jsx';
+import CommentThread from '../components/CommentThread.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
 import { getPost } from '../api.js';
 
@@ -60,6 +61,8 @@ export default function PostPage({ user }) {
       {!error && post !== null && (
         <PostList posts={[post]} user={user} onDeleted={() => navigate('/', { replace: true })} />
       )}
+
+      {!error && post !== null && <CommentThread postId={post.id} user={user} />}
     </section>
   );
 }

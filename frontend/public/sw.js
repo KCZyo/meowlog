@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v8'; // v8: emoji-style cat mark in nav, offline page and PWA icons
+const VERSION = 'meowlog-v10'; // v10: likes + comments (v9: search + pagination)
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

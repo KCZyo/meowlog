@@ -1,16 +1,79 @@
 // =====================================================================================
-// frontend/src/pages/TimelinePage.jsx  (route "/")
+// frontend/src/pages/TimelinePage.jsx  (routes "/" and "/timeline")
 // -------------------------------------------------------------------------------------
-// Composer on top, then every post newest first. Loading, empty and error each have
-// their own sentence, and the error copy offers a way to try again.
+// Composer on top, a search box, then posts newest first, five at a time. "Older
+// posts" asks the API for the next cursor page and appends it; searching replaces
+// the list with matches and hides pagination (the server caps a search answer).
+// Loading, empty and error each have their own sentence, and the error copy offers
+// a way to try again.
 // =====================================================================================
 
 import { useEffect, useState } from 'react';
+import styled from '@emotion/styled';
 import { Link } from 'react-router-dom';
 import Composer from '../components/Composer.jsx';
 import PostList from '../components/PostList.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
 import { getPosts } from '../api.js';
+
+// Search row: same surface + line language as the post cards, full column width.
+const SearchRow = styled.form`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 var(--meow-gap);
+
+  label {
+    font-weight: 600;
+    color: var(--meow-muted);
+  }
+
+  input[type='search'] {
+    flex: 1;
+    min-width: 180px;
+    padding: 9px 12px;
+    border: 2px solid var(--meow-line);
+    border-radius: var(--meow-radius);
+    background: var(--meow-surface);
+    color: var(--meow-text);
+    font: inherit;
+
+    &:focus {
+      outline: 2px solid var(--meow-accent);
+      outline-offset: 1px;
+    }
+  }
+
+  button {
+    padding: 8px 12px;
+    border: 2px solid var(--meow-line);
+    border-radius: var(--meow-radius);
+    background: var(--meow-surface);
+    color: var(--meow-text);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover { border-color: var(--meow-accent); }
+  }
+`;
+
+const MoreButton = styled.button`
+  display: block;
+  width: 100%;
+  margin-top: var(--meow-gap);
+  padding: 10px;
+  border: 2px solid var(--meow-accent);
+  border-radius: var(--meow-radius);
+  background: var(--meow-surface);
+  color: var(--meow-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { background: var(--meow-accent); }
+  &:disabled { opacity: 0.6; cursor: default; }
+`;
 
 export default function TimelinePage({ user }) {
   // null means "not loaded yet", an array means "loaded", and an error string means the
@@ -19,14 +82,25 @@ export default function TimelinePage({ user }) {
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
 
+  // Search: what is typed and what was actually sent (only on submit, so typing
+  // does not fire a request per keystroke).
+  const [typedQuery, setTypedQuery] = useState('');
+  const [query, setQuery] = useState('');
+
+  // Cursor pagination: hasOlder comes from the API; loadingMore guards the button.
+  const [hasOlder, setHasOlder] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+
   useEffect(() => {
     let pageStillOpen = true;
     setPosts(null);
     setError('');
-    getPosts()
-      .then((loaded) => {
+    setHasOlder(false);
+    getPosts(query ? { q: query } : {})
+      .then((page) => {
         if (pageStillOpen) {
-          setPosts(loaded);
+          setPosts(page.posts);
+          setHasOlder(page.hasOlder);
         }
       })
       .catch((problem) => {
@@ -37,10 +111,26 @@ export default function TimelinePage({ user }) {
     return () => {
       pageStillOpen = false;
     };
-  }, [attempt]);
+  }, [attempt, query]);
 
   function postCreated(post) {
     setPosts((current) => [post, ...(current ?? [])]);
+  }
+
+  function appendOlderPage() {
+    if (loadingMore || !hasOlder || posts === null || posts.length === 0) {
+      return;
+    }
+    setLoadingMore(true);
+    setError('');
+    const oldest = posts[posts.length - 1];
+    getPosts({ before: oldest.createdAt, beforeId: oldest.id })
+      .then((page) => {
+        setPosts((current) => [...(current ?? []), ...page.posts]);
+        setHasOlder(page.hasOlder);
+      })
+      .catch((problem) => setError(problem.message))
+      .finally(() => setLoadingMore(false));
   }
 
   return (
@@ -56,6 +146,29 @@ export default function TimelinePage({ user }) {
         </StatusMessage>
       )}
 
+      <SearchRow
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setQuery(typedQuery.trim());
+        }}
+      >
+        <label htmlFor="timeline-search">Search posts</label>
+        <input
+          id="timeline-search"
+          type="search"
+          value={typedQuery}
+          onChange={(event) => setTypedQuery(event.target.value)}
+          placeholder="e.g. deadline"
+          maxLength={60}
+        />
+        {query !== '' && (
+          <button type="button" onClick={() => { setTypedQuery(''); setQuery(''); }}>
+            Clear search
+          </button>
+        )}
+      </SearchRow>
+
       {error && (
         <>
           <StatusMessage variant="error">{error}</StatusMessage>
@@ -65,18 +178,35 @@ export default function TimelinePage({ user }) {
         </>
       )}
 
-      {!error && posts === null && <StatusMessage variant="loading">Loading posts…</StatusMessage>}
+      {!error && posts === null && (
+        <StatusMessage variant="loading">{query ? 'Searching…' : 'Loading posts…'}</StatusMessage>
+      )}
 
       {!error && posts !== null && posts.length === 0 && (
-        <StatusMessage variant="empty">No posts on the timeline yet. Be the first one.</StatusMessage>
+        <StatusMessage variant="empty">
+          {query ? <>Nothing on the timeline matches “{query}”.</> : 'No posts on the timeline yet. Be the first one.'}
+        </StatusMessage>
       )}
 
       {!error && posts !== null && posts.length > 0 && (
-        <PostList
-          posts={posts}
-          user={user}
-          onDeleted={(removed) => setPosts((current) => (current ?? []).filter((p) => p.id !== removed.id))}
-        />
+        <>
+          <PostList
+            posts={posts}
+            user={user}
+            onDeleted={(removed) => setPosts((current) => (current ?? []).filter((p) => p.id !== removed.id))}
+          />
+
+          {/* Pagination belongs to the plain timeline only: a search answer is one
+              bounded page and is labelled as such. */}
+          {query === '' && hasOlder && (
+            <MoreButton type="button" onClick={appendOlderPage} disabled={loadingMore}>
+              {loadingMore ? 'Loading…' : 'Older posts'}
+            </MoreButton>
+          )}
+          {query === '' && !hasOlder && posts.length > 5 && (
+            <StatusMessage variant="info">That is the beginning of the timeline.</StatusMessage>
+          )}
+        </>
       )}
     </section>
   );

@@ -102,9 +102,23 @@ export function changePassword(currentPassword, newPassword) {
   return send('password', { method: 'POST', body: { currentPassword, newPassword } });
 }
 
-export async function getPosts() {
-  const payload = await send('posts');
-  return payload.posts;
+/**
+ * One page of the timeline. Passing { before, beforeId } asks for the page older
+ * than that post (the cursor), which is how "Older posts" works; passing q runs
+ * a search instead. hasOlder tells the page whether another cursor page exists.
+ */
+export async function getPosts({ before = null, beforeId = null, q = null } = {}) {
+  let route = 'posts';
+  const params = [];
+  if (q) params.push('q=' + encodeURIComponent(q));
+  if (before && beforeId) {
+    params.push('before=' + encodeURIComponent(before));
+    params.push('before_id=' + encodeURIComponent(String(beforeId)));
+  }
+  if (params.length) route += '&' + params.join('&');
+
+  const payload = await send(route);
+  return { posts: payload.posts, hasOlder: payload.hasOlder === true };
 }
 
 export async function getPost(id) {
@@ -120,6 +134,25 @@ export async function createPost(content) {
 export async function updatePost(id, content) {
   const payload = await send(`posts/${encodeURIComponent(id)}`, { method: 'PUT', body: { content } });
   return payload.post;
+}
+
+export async function getComments(postId) {
+  const payload = await send(`posts/${encodeURIComponent(postId)}/comments`);
+  return payload.comments;
+}
+
+export async function addComment(postId, content) {
+  const payload = await send(`posts/${encodeURIComponent(postId)}/comments`, { method: 'POST', body: { content } });
+  return payload;
+}
+
+/** Like / unlike: the answer carries the fresh count, so the card updates without a reload. */
+export async function likePost(postId) {
+  return send(`posts/${encodeURIComponent(postId)}/like`, { method: 'POST' });
+}
+
+export async function unlikePost(postId) {
+  return send(`posts/${encodeURIComponent(postId)}/like`, { method: 'DELETE' });
 }
 
 export function deletePost(id) {
