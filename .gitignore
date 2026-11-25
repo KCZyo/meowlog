@@ -22,3 +22,6 @@ _deploy/
 __pycache__/
 *.pyc
 figures/_render.html
+
+# local PHP error log from php -S debugging
+php-errors.log
