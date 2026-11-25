@@ -179,3 +179,29 @@ function attach_like_counts(array $posts): array
     }
     return $posts;
 }
+
+/**
+ * Attaches commentCount to a set of post rows in one GROUP BY query - the same
+ * batching trick as attach_like_counts, so the timeline never pays one query
+ * per card. The card shows the number so the thread on the post page is
+ * discoverable instead of hidden behind the timestamp link.
+ */
+function attach_comment_counts(array $posts): array
+{
+    if ($posts === []) {
+        return $posts;
+    }
+    $ids = array_map(static fn (array $p): int => (int) $p['id'], $posts);
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+    $statement = db()->prepare(
+        'SELECT post_id, COUNT(1) AS n FROM post_comments WHERE post_id IN (' . $placeholders . ') GROUP BY post_id'
+    );
+    $statement->execute($ids);
+    $counts = array_column($statement->fetchAll(), 'n', 'post_id');
+
+    foreach ($posts as &$post) {
+        $post['commentCount'] = (int) ($counts[$post['id']] ?? 0);
+    }
+    return $posts;
+}

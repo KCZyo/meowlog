@@ -117,6 +117,21 @@ const LikeButton = styled.button`
   }
 `;
 
+// The thread itself lives on the post page; the card only links to it and shows
+// how many replies there are, so comments stay discoverable from the timeline.
+// It is a plain link - reading comments is public, no sign-in needed.
+const CommentLink = styled(Link)`
+  ${actionBase}
+  background: var(--meow-surface);
+  color: var(--meow-primary);
+  border-color: var(--meow-primary);
+  font-variant-numeric: tabular-nums;
+
+  &:hover {
+    background: #f3ece3;
+  }
+`;
+
 /** The API sends "YYYY-MM-DD HH:MM:SS"; make it readable without a date library. */
 export function formatDateTime(value) {
   const date = new Date(value.replace(' ', 'T'));
@@ -183,6 +198,9 @@ export default function PostCard({ post, user, onDelete }) {
       )}
 
       <Actions>
+        <CommentLink to={`/p/${post.id}`} aria-label={`Comments on the post from ${post.username}`}>
+          💬 {post.commentCount ?? 0}
+        </CommentLink>
         {user ? (
           <LikeButton
             type="button"

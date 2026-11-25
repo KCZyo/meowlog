@@ -32,3 +32,13 @@ INSERT INTO posts (id, user_id, content, created_at, updated_at) VALUES
   (6, 3, 'Editing this post later will not move it down the timeline - only updated_at moves.', '2026-11-20 18:20:00', '2026-11-20 18:20:00'),
   (7, 1, 'Window seat, 3pm, sunbeam detected 🐱😴', '2026-11-21 15:10:00', '2026-11-21 15:10:00'),
   (8, 2, 'Nine lives, one deadline. Priorities sorted ☕🐾', '2026-11-21 21:55:00', '2026-11-21 21:55:00');
+
+-- Demo comments, matching the threads visible on the deployed site. Comment ids are
+-- left to auto-increment; created_at sits just after each parent post.
+INSERT INTO post_comments (post_id, user_id, content, created_at) VALUES
+  (5, 1, 'The box is load-bearing. Never question cat structural engineering 📦', '2026-11-20 13:15:00'),
+  (6, 2, 'Meta! Even the demo post has a changelog 😂', '2026-11-20 19:02:00'),
+  (6, 1, 'Prove it. Edit something and watch the timestamp behave 🕵️', '2026-11-20 19:30:00'),
+  (7, 2, 'The sunbeam has a better calendar than I do 😹', '2026-11-21 15:40:00'),
+  (7, 3, 'Peak productivity achieved: horizontal and glowing 🐱', '2026-11-21 16:05:00'),
+  (8, 1, 'Coffee first, coursework later - correct order of operations 🐾', '2026-11-21 22:12:00');

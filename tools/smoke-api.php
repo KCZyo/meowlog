@@ -418,6 +418,18 @@ check('A comment is accepted and emoji round-trip', $status === 200 && (int) ($b
 $found = in_array('Commenting with emoji 🐱 counts the same way', array_column($body['comments'] ?? [], 'content'), true);
 check('The comment appears in the thread, oldest first', $status === 200 && $found && ($body['comments'][0]['username'] ?? '') === $tester, json_encode(array_column($body['comments'] ?? [], 'username')));
 
+// The timeline card shows a comment count, so threads are discoverable without
+// opening every post: the list answer must carry commentCount for that post.
+[$status, $body] = $api->call('GET', 'posts');
+$listed = null;
+foreach ($body['posts'] ?? [] as $row) {
+    if ((int) ($row['id'] ?? 0) === $postId) {
+        $listed = $row;
+    }
+}
+check('Timeline carries commentCount for a commented post', $status === 200 && $listed !== null
+    && (int) ($listed['commentCount'] ?? -1) === 1, json_encode($listed['commentCount'] ?? null));
+
 // The cap on comments per post (readability, not auth): fill a fresh post with 20.
 [$status, $body] = $api->call('POST', 'posts', ['content' => 'thread for the comment cap']);
 $capPostId = (int) ($body['post']['id'] ?? 0);

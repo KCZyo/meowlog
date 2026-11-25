@@ -3,7 +3,9 @@
 > 兩段：A 你喺 WinSCP/phpMyAdmin 做嘅事（或者叫 agent 直接 SFTP 上，方法一樣）；B 上傳完成之後嘅 remote 驗證。
 > 全部檔案已經 staging 喺 `MeowLogApp\_deploy\`，直接喺 WinSCP 拖，唔好由 project 其他位置拖（避免拖錯 dist 舊版或者 config.local.php）。
 >
-> **目前狀態（2026-11-25）：已完整上過，全部 B 验证 PASS。** site = `https://w26047798.nuwebspace.co.uk`，DB 已跑过 schema + seed + `migrate-v2-admin.sql` + `migrate-v3.sql` + `migrate-v4.sql`（v4 = post_likes + post_comments 兩張表），SW 版本 `meowlog-v10`（likes + comments；v9 = search/pagination/throttle）。以后每次改 frontend 都照走一次 A2→B。
+> **目前狀態（2026-11-25）：已完整上過，全部 B 验证 PASS。** site = `https://w26047798.nuwebspace.co.uk`，DB 已跑过 schema + seed + `migrate-v2-admin.sql` + `migrate-v3.sql` + `migrate-v4.sql`（v4 = post_likes + post_comments 兩張表），SW 版本 `meowlog-v11`（v11 = timeline card 顯示 comment 數；v10 = likes + comments 後端；v9 = search/pagination/throttle）。以后每次改 frontend 都照走一次 A2→B。
+
+> **2026-11-25 comment 功能上線實測**：後端 `posts/{id}/comments`（GET/POST）+ `attach_comment_counts`、前端 PostCard 💬 計數 link、seed-demo.sql 已加入 6 個 demo comments。本地 smoke **131/131**、PWA **53/53**、live ladder **10/10**（posts 全部帶 commentCount、post7=2 replies、stale bundle 已删）。**注意：live DB 嘅 comment 係經 API 加嘅，唔係 seed import；如果 ever re-seed，先清 post_comments 再 import，唔係 UNIQUE id 會撞。**
 
 ## A. 上傳步驟（順序唔好亂）
 
@@ -69,3 +71,24 @@ DELETE FROM users WHERE username LIKE 'dep_verify%' OR username LIKE 'live_e2e%'
 - frontend zip：全部 source，**冇 node_modules**，可以冇 dist
 - URL + 兩個 zip + 15 分鐘片
 - 錄影建議順序：Welcome gate → create account → post emoji → edit（驗證 timestamp）→ moderator login → admin panel hide post → 轉返 ordinary user 睇 timeline 冇咗條 post + 自己條 show hidden badge → deep link 試一個 404 → install PWA → 斷網重開 show offline
+
+---
+
+## SMTP / email 能力實測（2026-11-25，為 future password-reset 研究）
+
+用 self-deleting helper（放 public_html root，跑完 self-unlink）實測 nuwebspace：
+
+```
+PHP: 8.1.2-1ubuntu2.14
+mail() exists: yes
+sendmail_path: /usr/sbin/sendmail -t -i
+fsockopen smtp.gmail.com:465/587: OPEN   ← outbound TCP 25/465/587 無 firewall 擋
+fsockopen localhost:25: blocked          ← 冇本地 sendmail daemon
+mail() call returned: false              ← mail() 存在但無 MTA，實際送唔出
+```
+
+結論：
+1. **mail() 不可靠** — 無本地 daemon，call 直接 false。
+2. **但 outbound SMTP/SMTPS 到 Gmail (465/587) 係 OPEN** → future password-reset 技術上可行，做法係 PHP 直接 openssl socket + SMTP AUTH 到 Gmail App Password（唔使 third-party API key，免費，符合 taught stack）。
+3. 代價：要喺 repo/config 儲一個 Gmail app password（config.nuwebspace.php 已 gitignore，可接受）；Gmail 對 send-only 帳號有 quota，demo 量完全夠。
+4. 如 Part 2 時間不夠，現行 design（冇 self-service reset，admin 幫手 reset + login throttle 防撞庫）已經係 defensible 嘅 platform-constraint 決定，加唔加都講得通。

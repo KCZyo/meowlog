@@ -98,7 +98,7 @@ function handle_posts_list(array $query = []): array
     $hasOlder = count($rows) > TIMELINE_PAGE;
 
     return [
-        'posts' => attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE))),
+        'posts' => attach_comment_counts(attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE)))),
         'hasOlder' => $hasOlder,
     ];
 }
@@ -127,7 +127,7 @@ function search_posts(string $search): array
     $statement->execute();
 
     return [
-        'posts' => attach_like_counts(post_rows($statement->fetchAll())),
+        'posts' => attach_comment_counts(attach_like_counts(post_rows($statement->fetchAll()))),
         'query' => $search,
     ];
 }
@@ -179,7 +179,7 @@ function handle_post_get(int $postId): array
         throw new ApiException('Post not found.', 404);
     }
 
-    return ['post' => attach_like_counts(post_rows([$row]))[0]];
+    return ['post' => attach_comment_counts(attach_like_counts(post_rows([$row])))[0]];
 }
 
 /** POST posts: store a new post for the signed-in user and return it. */

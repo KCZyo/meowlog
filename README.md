@@ -35,7 +35,7 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         130 checks against a running API
+  smoke-api.php         131 checks against a running API
   verify-pwa.mjs        53 checks against the built app in real Chrome
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
   db-cleanup.php        look inside the database / remove smoke-test leftovers
@@ -217,7 +217,7 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**130 checks, 130 passed** (it also covers search, cursor
+**131 checks, 131 passed** (it also covers search, cursor
 pagination, the login throttle, likes, comments and the cascade cleanup).
 
 ### The PWA

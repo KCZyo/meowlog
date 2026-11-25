@@ -43,6 +43,6 @@ function handle_user_get(string $username): array
 
     return [
         'username' => $user['username'],
-        'posts' => attach_like_counts(post_rows($statement->fetchAll())),
+        'posts' => attach_comment_counts(attach_like_counts(post_rows($statement->fetchAll()))),
     ];
 }
