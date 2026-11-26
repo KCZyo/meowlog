@@ -40,9 +40,22 @@ function app_config(): array
         // The link inside the reset e-mail points at the frontend, which the API
         // cannot know by itself.
         'app_url' => 'http://localhost:5173',
+        // MeowAssist (issue #20): an Ollama base URL served from home through a
+        // free Cloudflare quick tunnel, plus the model name and an optional
+        // shared secret. Empty URL = the feature politely reports itself offline.
+        'assist_url' => '',
+        'assist_model' => 'gemma3n:e4b',
+        'assist_key' => '',
     ];
 
-    foreach (['/config.php', '/config.local.php'] as $overlay) {
+    $overlays = ['/config.php', '/config.local.php'];
+    if (getenv('MEOWLOG_SMOKE') === '1') {
+        // The smoke suite sets MEOWLOG_SMOKE=1; this overlay pins the e-mail
+        // and assist endpoints to the local spies so a test run can never
+        // touch the real SMTP or a real tunnel.
+        $overlays[] = '/config.smoke.php';
+    }
+    foreach ($overlays as $overlay) {
         $path = __DIR__ . '/../' . $overlay;
         if (is_readable($path)) {
             $config = array_merge($config, require $path);

@@ -27,7 +27,7 @@ db/
   schema-local.sql        tables for the local XAMPP/MariaDB database
   schema-nuwebspace.sql   the same tables without CREATE DATABASE/USE, for phpMyAdmin
   migrate-v2-admin.sql    one-off ALTERs that bring an older database up to the admin version
-  migrate-v3..v7.sql      later one-off migrations (engagement, reset tokens, e-mail codes, hashtags)
+  migrate-v3..v8.sql      later one-off migrations (engagement, reset tokens, e-mail codes, hashtags, assist throttle)
   seed-demo.sql           four demo accounts and eight demo posts
 frontend/
   index.html            the shell: title, theme colour, manifest, icons
@@ -36,8 +36,9 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         181 checks against a running API
+  smoke-api.php         190 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
+  ollama-spy.php        throwaway stand-in for Ollama (assist checks need no GPU)
   verify-pwa.mjs        54 checks against the built app in real Chrome
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
@@ -177,6 +178,7 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | `posts/:id` | PUT | yes | author only (403 otherwise); `created_at` does not move |
 | `posts/:id` | DELETE | yes | author only |
 | `users/:username` | GET | no | profile plus that account's visible posts, never an email or a hash |
+| `assist` | POST | yes | MeowAssist: shorten a draft or summarise the timeline (only when a model URL is configured; 5 calls per 15 minutes) |
 | `tags/:tag` | GET | no | one cursor page of visible posts carrying that hashtag (normalised lower-case) |
 | `admin/posts` | GET | admin | every post with author, status and timestamps, for moderation |
 | `admin/posts/:id/status` | PUT | admin | hide or restore; `updated_at` deliberately does **not** move |
@@ -235,7 +237,7 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**181 checks, 181 passed** (it also covers search, cursor
+**190 checks, 190 passed** (it also covers search, cursor
 pagination, the login throttle, likes, comments (including an author deleting their own),
 the cascade cleanup, the whole password-reset flow, and the two code flows (signup
 confirmation and change-password). The suite runs against a throwaway SMTP server
@@ -350,7 +352,7 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
 - Posts are plain text. React renders the content as a text child, so markup typed into a
   post stays harmless text - the API stores it exactly as it arrived.
 - One shared timeline. It is paginated with a cursor (five posts per page plus an
-  "Older posts" button) and searchable with `?q=` over post text. Posts can carry `#hashtags`: the server derives them from the text (lower-cased, max 10 per post, letters first) and each tag gets its own cursor-paged page at `/tag/:tag`. There is no feed
+  "Older posts" button) and searchable with `?q=` over post text. Posts can carry `#hashtags`: the server derives them from the text (lower-cased, max 10 per post, letters first) and each tag gets its own cursor-paged page at `/tag/:tag`. MeowAssist (optional, off by default) shortens a draft or summarises the newest 20 posts through a home-run Ollama model behind a free tunnel - `docs/meowassist-setup.md`. There is no feed
   of your own and no follow graph - that gap versus real microblogs is written up
   deliberately in the coursework report, not hidden.
 - Moderation covers hide / restore / delete only. Banning accounts, a report queue and an

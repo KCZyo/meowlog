@@ -205,6 +205,13 @@ export function getUser(username) {
   return send(`users/${encodeURIComponent(username)}`);
 }
 
+/** MeowAssist (issue #20): returns {mode, subject, text}. Server enforces
+ *  sign-in + CSRF + a per-account rate limit; the answer is plain text. */
+export async function runAssist(mode, content = '') {
+  const payload = await send('assist', { method: 'POST', body: { mode, content } });
+  return payload.assist;
+}
+
 // --- the admin namespace (the server answers 403 unless the session is a moderator) --
 
 export async function getAdminPosts() {

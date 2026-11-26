@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import styled from '@emotion/styled';
 import PostEditor from './PostEditor.jsx';
 import StatusMessage from './StatusMessage.jsx';
-import { createPost } from '../api.js';
+import { createPost, runAssist } from '../api.js';
 
 const Panel = styled.section`
   background: var(--meow-surface);
@@ -20,7 +20,7 @@ const Panel = styled.section`
   margin: 0 0 var(--meow-gap);
 `;
 
-export default function Composer({ onCreated }) {
+export default function Composer({ onCreated, assistAvailable = false }) {
   const [draftKey, setDraftKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -66,6 +66,7 @@ export default function Composer({ onCreated }) {
         submitting={sending}
         onSubmit={send}
         draftSlot="timeline"
+        onAssist={assistAvailable ? (text) => runAssist('shorten', text).then((result) => result.text) : null}
       />
     </Panel>
   );

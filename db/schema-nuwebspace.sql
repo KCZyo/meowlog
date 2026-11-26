@@ -91,3 +91,13 @@ CREATE TABLE IF NOT EXISTS post_tags (
   KEY idx_tag (tag),
   CONSTRAINT fk_tags_post FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- MeowAssist rate-limit counter (migrate-v8): epoch-seconds like login_attempts,
+-- rows age out on their own; nothing else ever reads this table.
+CREATE TABLE IF NOT EXISTS assist_attempts (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  attempted_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_assist_attempts (user_id, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

@@ -29,6 +29,7 @@
  *   POST   api/index.php?meowlog_route=email/verify       -> 6-digit signup code opens the account
  *   POST   api/index.php?meowlog_route=email/resend       -> fresh signup code
  *   POST   api/index.php?meowlog_route=password/send-code -> code that unlocks a password change
+ *   POST   api/index.php?meowlog_route=assist             -> MeowAssist: shorten a draft / summarise the timeline
  *   POST   api/index.php?meowlog_route=posts/12/like      -> like
  *   DELETE api/index.php?meowlog_route=posts/12/like      -> unlike
  *
@@ -65,6 +66,7 @@ require __DIR__ . '/src/handlers/auth.php';
 require __DIR__ . '/src/handlers/admin.php';
 require __DIR__ . '/src/handlers/engagement.php'; // likes + comments
 require __DIR__ . '/src/mailer.php';             // SMTPS client (password reset)
+require __DIR__ . '/src/handlers/assist.php';      // MeowAssist (optional AI feature, issue #20)
 
 // JSON everywhere, and nothing about the API may be cached - not by the browser,
 // not by a proxy, not by the service worker.
@@ -134,6 +136,9 @@ function route_requires_login(string $method, array $segments): bool
     // segment (posts/12/comments/5 DELETE) is a write by definition.
     if ($resource === 'posts' && count($segments) >= 3 && $method !== 'GET') {
         return true;
+    }
+    if ($resource === 'assist' && $method === 'POST') {
+        return true; // AI calls are per-account: signed-in only, rate-limited per account
     }
     return false;
 }
@@ -260,6 +265,10 @@ function dispatch(string $method, array $segments, array $body): array
                 throw new ApiException('Please add a tag, for example tags/cats.', 404);
             }
             return handle_tag_timeline($argument, $_GET);
+
+        case 'assist':
+            require_method($method, ['POST']);
+            return handle_assist($body);
 
         case 'users':
             require_method($method, ['GET']);

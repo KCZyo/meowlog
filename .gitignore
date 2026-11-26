@@ -3,6 +3,7 @@
 # machine-specific and must never be pushed (they carry database credentials).
 api/config.php
 api/config.local.php
+api/config.smoke.php
 
 # --- Node / Vite -----------------------------------------------------------------------
 node_modules/

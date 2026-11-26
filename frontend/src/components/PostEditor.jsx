@@ -104,7 +104,7 @@ const Secondary = styled.button`
   cursor: pointer;
 `;
 
-export default function PostEditor({ initialContent, submitLabel, onSubmit, onCancel, submitting = false, draftSlot = null }) {
+export default function PostEditor({ initialContent, submitLabel, onSubmit, onCancel, submitting = false, draftSlot = null, onAssist = null }) {
   const inputId = useId();
   const hintId = `${inputId}-hint`;
   const textareaRef = useRef(null);
@@ -123,6 +123,26 @@ export default function PostEditor({ initialContent, submitLabel, onSubmit, onCa
     }
     return initialContent ?? '';
   });
+
+  // MeowAssist: when the parent wires onAssist (an async fn text -> shorter text),
+  // a third button asks the model; the draft is replaced only on success, and any
+  // failure just shows a note - the draft itself always survives.
+  const [assisting, setAssisting] = useState(false);
+  const [assistNote, setAssistNote] = useState('');
+
+  async function handleAssist() {
+    if (!onAssist || assisting || content.trim() === '') return;
+    setAssisting(true);
+    setAssistNote('');
+    try {
+      const shorter = await onAssist(content);
+      if (typeof shorter === 'string' && shorter.trim() !== '') setContent(shorter);
+    } catch (problem) {
+      setAssistNote(problem.message);
+    } finally {
+      setAssisting(false);
+    }
+  }
 
   const used = countCodePoints(content);
   const tooLong = used > MAX_POST_LENGTH;
@@ -209,12 +229,22 @@ export default function PostEditor({ initialContent, submitLabel, onSubmit, onCa
         <Primary type="submit" disabled={tooLong || submitting || content.trim() === ''}>
           {submitting ? 'Sending…' : submitLabel}
         </Primary>
+        {onAssist && (
+          <Secondary type="button" onClick={handleAssist} disabled={assisting || content.trim() === ''}>
+            {assisting ? 'Thinking…' : 'Shorten with MeowAssist'}
+          </Secondary>
+        )}
         {onCancel && (
           <Secondary type="button" onClick={onCancel}>
             Cancel
           </Secondary>
         )}
       </Buttons>
+      {assistNote && (
+        <p role="status" style={{ color: 'var(--meow-muted)', marginTop: 8 }}>
+          {assistNote}
+        </p>
+      )}
     </form>
   );
 }

@@ -15,9 +15,13 @@ declare(strict_types=1);
  */
 function handle_session(): array
 {
+    // The assist flag lets the UI hide the MeowAssist controls entirely on a
+    // deployment with no model configured, instead of offering a button that fails.
+    $assistAvailable = (app_config()['assist_url'] ?? '') !== '';
+
     $userId = current_user_id();
     if ($userId === null) {
-        return ['user' => null, 'csrfToken' => csrf_token()];
+        return ['user' => null, 'csrfToken' => csrf_token(), 'assistAvailable' => $assistAvailable];
     }
 
     $statement = db()->prepare('SELECT id, username, role FROM users WHERE id = :id LIMIT 1');
@@ -25,7 +29,7 @@ function handle_session(): array
     $user = $statement->fetch();
 
     if ($user === false) {
-        return ['user' => null, 'csrfToken' => csrf_token()];
+        return ['user' => null, 'csrfToken' => csrf_token(), 'assistAvailable' => $assistAvailable];
     }
 
     return [
@@ -35,6 +39,7 @@ function handle_session(): array
             'role' => (string) $user['role'],
         ],
         'csrfToken' => csrf_token(),
+        'assistAvailable' => $assistAvailable,
     ];
 }
 

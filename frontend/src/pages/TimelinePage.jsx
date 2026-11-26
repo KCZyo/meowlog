@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import Composer from '../components/Composer.jsx';
 import PostList from '../components/PostList.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
-import { getPosts } from '../api.js';
+import { getPosts, runAssist } from '../api.js';
 
 // Search row: same surface + line language as the post cards, full column width.
 const SearchRow = styled.form`
@@ -58,6 +58,34 @@ const SearchRow = styled.form`
   }
 `;
 
+// MeowAssist strip: same surface language as the search row; the answer is plain
+// text in the page flow (screen readers get it, nothing is injected as HTML).
+const SummaryRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 var(--meow-gap);
+
+  button {
+    padding: 8px 12px;
+    border: 2px solid var(--meow-line);
+    border-radius: var(--meow-radius);
+    background: var(--meow-surface);
+    color: var(--meow-text);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover { border-color: var(--meow-accent); }
+    &:disabled { opacity: 0.6; cursor: default; }
+  }
+
+  span {
+    color: var(--meow-muted);
+    font-style: italic;
+  }
+`;
+
 const MoreButton = styled.button`
   display: block;
   width: 100%;
@@ -75,7 +103,7 @@ const MoreButton = styled.button`
   &:disabled { opacity: 0.6; cursor: default; }
 `;
 
-export default function TimelinePage({ user }) {
+export default function TimelinePage({ user, assistAvailable = false }) {
   // null means "not loaded yet", an array means "loaded", and an error string means the
   // last attempt failed.
   const [posts, setPosts] = useState(null);
@@ -84,6 +112,8 @@ export default function TimelinePage({ user }) {
 
   // Search: what is typed and what was actually sent (only on submit, so typing
   // does not fire a request per keystroke).
+  // MeowAssist summary strip: rendered as plain text under the search row.
+  const [summary, setSummary] = useState({ state: 'idle', text: '' });
   const [typedQuery, setTypedQuery] = useState('');
   const [query, setQuery] = useState('');
 
@@ -133,13 +163,25 @@ export default function TimelinePage({ user }) {
       .finally(() => setLoadingMore(false));
   }
 
+  // MeowAssist "summarise": the server picks the newest 20 visible posts itself;
+  // the client only asks. 503/429 answers come back as friendly sentences.
+  async function handleSummarise() {
+    setSummary({ state: 'busy', text: '' });
+    try {
+      const result = await runAssist('summarise');
+      setSummary({ state: 'done', text: result.text });
+    } catch (problem) {
+      setSummary({ state: 'failed', text: problem.message });
+    }
+  }
+
   return (
     <section>
       <h1>Timeline</h1>
       <p>Everyone shares one timeline. A post is at most 280 characters, emoji included.</p>
 
       {user ? (
-        <Composer onCreated={postCreated} />
+        <Composer onCreated={postCreated} assistAvailable={assistAvailable} />
       ) : (
         <StatusMessage variant="info">
           <Link to="/signin">Sign in</Link> or <Link to="/register">create an account</Link> to add your own post.
@@ -168,6 +210,16 @@ export default function TimelinePage({ user }) {
           </button>
         )}
       </SearchRow>
+
+      {user && assistAvailable && (
+        <SummaryRow>
+          <button type="button" onClick={handleSummarise} disabled={summary.state === 'busy'}>
+            {summary.state === 'busy' ? 'Summarising…' : 'Summarise the timeline'}
+          </button>
+          {summary.state === 'done' && <span role="status">{summary.text}</span>}
+          {summary.state === 'failed' && <span role="status">{summary.text}</span>}
+        </SummaryRow>
+      )}
 
       {error && (
         <>

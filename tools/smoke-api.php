@@ -174,6 +174,8 @@ $api = new Api($base);
 $mailReady = !empty(app_config()['smtp_host']) && !empty(app_config()['smtp_user']);
 $spy = null;
 $spyPipes = null;
+$ollama = null;
+$ollamaPipes = null;
 if (!$mailReady) {
     echo "\nNOTE: api/config has no SMTP block, so register/verify/reset checks cannot pass.\n";
     echo "      (Add the spy block shown in api/config.example.php to run them.)\n";
@@ -189,6 +191,18 @@ if (!$mailReady) {
         exit(2);
     }
     fgets($spyPipes[1]); // spy:ready
+
+    $ollama = proc_open(
+        [PHP_BINARY, __DIR__ . '/ollama-spy.php', '11434'],
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $ollamaPipes,
+        __DIR__
+    );
+    if ($ollama === false) {
+        fwrite(STDERR, "Cannot start the Ollama spy on 127.0.0.1:11434 - is the port busy?\n");
+        exit(2);
+    }
+    fgets($ollamaPipes[1]); // ollama spy:ready
 }
 
 /** Reads one captured message from the spy (empty string when nothing comes). */
@@ -862,6 +876,45 @@ $tagRows->execute();
 check('Cascade removed the tag rows with the posts', (int) ($tagRows->fetch()['n'] ?? -1) === 0);
 
 // =========================================================================================
+// 8f. MeowAssist: the AI assist endpoint (against the spy in tools/ollama-spy.php).
+// The feature is optional by design: with no URL configured it answers a friendly 503,
+// and every call is sign-in + CSRF + a per-account rate limit. The spy returns the
+// same NDJSON shape Ollama uses, so the whole request path is tested without a GPU.
+// =========================================================================================
+$anon = new Api($base); // a brand-new cookie jar: nobody is signed in on it
+[$status, $body] = $anon->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'x']);
+check('An anonymous assist call is refused (401)', $status === 401, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'My long draft about cats and deadlines that needs shortening to fit the limit.']);
+check('shorten returns the spy reply through the API', $status === 200 && ($body['assist']['text'] ?? '') === 'Spy rewrote the draft to fit.', "status {$status} " . json_encode($body['assist'] ?? null));
+check('the assist answer names its mode', ($body['assist']['mode'] ?? '') === 'shorten' && ($body['assist']['subject'] ?? '') === 'draft');
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'summarise']);
+check('summarise answers from the newest visible posts', $status === 200 && ($body['assist']['text'] ?? '') === 'Spy digest: cats, deadlines, and more cats.', "status {$status} " . json_encode($body['assist'] ?? null));
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'chat']);
+check('an unknown mode is refused (400)', $status === 400, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => str_repeat('a', 4001)]);
+check('an oversized draft is refused (400)', $status === 400, "status {$status}");
+
+// Rate limit: five per window per account; two were used above, three more pass, six fails.
+for ($i = 0; $i < 3; $i++) {
+    [$status] = $api->call('POST', 'assist', ['mode' => 'summarise']);
+    if ($status !== 200) {
+        break;
+    }
+}
+check('the fifth call inside the window still works', $status === 200, "status {$status}");
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'summarise']);
+check('the sixth call is rate-limited (429)', $status === 429, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'x'], false);
+check('assist needs the CSRF token like every write', $status === 400, "status {$status}");
+
+db()->exec('DELETE FROM assist_attempts');
+
+// =========================================================================================
 // 9. Text that looks like an attack is stored as text and nothing else.
 // =========================================================================================
 $nasty = '<script>alert(1)</script> Robert"); DROP TABLE posts; --';
@@ -882,6 +935,9 @@ check('The author can delete their own post', $status === 200 && ($body['ok'] ??
 [$status] = $api->call('GET', 'posts/' . $postId);
 check('A deleted post is gone (404)', $status === 404, "status {$status}");
 
+if ($ollama !== null) {
+    proc_terminate($ollama);
+}
 if ($spy !== null) {
     proc_terminate($spy);
 }

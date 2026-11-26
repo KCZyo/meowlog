@@ -90,6 +90,9 @@ function initialTheme() {
 
 export default function App() {
   const [user, setUser] = useState(null);
+  // MeowAssist visibility: the session answer carries whether this deployment
+  // has a model configured; the controls stay hidden until it says so.
+  const [assistAvailable, setAssistAvailable] = useState(false);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   // (the word `theme` is Emotion's prop name - this state is the *name* of the
@@ -114,7 +117,10 @@ export default function App() {
   // prop so nothing has to ask twice.
   useEffect(() => {
     getSession()
-      .then((session) => setUser(session.user))
+      .then((session) => {
+          setUser(session.user);
+          setAssistAvailable(session.assistAvailable === true);
+        })
       .catch(() => setUser(null))
       .finally(() => setSessionLoaded(true));
   }, []);
@@ -154,7 +160,7 @@ export default function App() {
                 path="/"
                 element={
                   user ? (
-                    <TimelinePage user={user} />
+                    <TimelinePage user={user} assistAvailable={assistAvailable} />
                   ) : sessionLoaded ? (
                     <WelcomePage />
                   ) : (
@@ -162,7 +168,7 @@ export default function App() {
                   )
                 }
               />
-              <Route path="/timeline" element={<TimelinePage user={user} />} />
+              <Route path="/timeline" element={<TimelinePage user={user} assistAvailable={assistAvailable} />} />
               <Route path="/signin" element={<SignInPage onSignedIn={setUser} />} />
               <Route path="/register" element={<RegisterPage onSignedIn={setUser} />} />
               <Route path="/verify-email" element={<VerifyEmailPage onSignedIn={setUser} />} />
