@@ -32,14 +32,17 @@ db/
 frontend/
   index.html            the shell: title, theme colour, manifest, icons
   public/               manifest.webmanifest, sw.js, offline.html, pwa-icons/
-  src/                  App.jsx, pages/, components/, api.js, constants.js, styles/
+  src/                  App.jsx, pages/, components/, api.js, constants.js, styles,
+                        __tests__/ (Vitest component suite, npm test)
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         190 checks against a running API
+  smoke-api.php         194 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
   ollama-spy.php        throwaway stand-in for Ollama (assist checks need no GPU)
   verify-pwa.mjs        54 checks against the built app in real Chrome
+  ui-dock-check.py      13 checks driving the corner help desk in real Chrome
+  src/__tests__/        40 Vitest + Testing Library component tests (npm test)
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
 (performance / accessibility / best practices / SEO) - raw report kept at

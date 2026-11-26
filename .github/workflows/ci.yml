@@ -32,3 +32,16 @@ jobs:
         run: |
           npm ci
           npm run build
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install, then run the component suite (issue #16)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run test

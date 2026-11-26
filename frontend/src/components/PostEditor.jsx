@@ -193,7 +193,7 @@ export default function PostEditor({ initialContent, submitLabel, onSubmit, onCa
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form onSubmit={handleSubmit} data-testid="post-editor">
       <label className="visually-hidden" htmlFor={inputId}>
         Post text, up to {MAX_POST_LENGTH} characters
       </label>

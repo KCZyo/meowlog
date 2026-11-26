@@ -18,6 +18,14 @@ const phpApiProxy = {
 
 export default defineConfig({
   plugins: [react()],
+  // Vitest shares this config: jsdom for the component suite, matchers loaded
+  // once. Tests live next to the code in src/__tests__/ - see issue #16.
+  test: {
+    environment: 'jsdom',
+    globals: true,
+    setupFiles: ['./src/__tests__/setup.js'],
+    include: ['src/__tests__/**/*.test.jsx'],
+  },
   server: {
     port: 5173,
     proxy: { '/api': phpApiProxy },
