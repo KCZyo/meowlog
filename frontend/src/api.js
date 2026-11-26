@@ -136,6 +136,20 @@ export async function getPosts({ before = null, beforeId = null, q = null } = {}
   return { posts: payload.posts, hasOlder: payload.hasOlder === true };
 }
 
+/**
+ * One page of a hashtag timeline (GET tags/{tag}). Tags are derived from post
+ * text by the server; the answer has the same shape as the plain timeline, so
+ * "Older posts" reuses the same cursor through getPosts().
+ */
+export async function getTagPosts(tag, { before = null, beforeId = null } = {}) {
+  let route = 'tags/' + encodeURIComponent(tag);
+  if (before && beforeId) {
+    route += '&before=' + encodeURIComponent(before) + '&before_id=' + String(beforeId);
+  }
+  const payload = await send(route);
+  return { posts: payload.posts, hasOlder: payload.hasOlder === true, tag: payload.tag };
+}
+
 export async function getPost(id) {
   const payload = await send(`posts/${encodeURIComponent(id)}`);
   return payload.post;

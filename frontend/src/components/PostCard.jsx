@@ -64,6 +64,32 @@ const Actions = styled.div`
   margin-top: 10px;
 `;
 
+// Tag chips: the server hands each post its tags (derived from its text), and each
+// chip links to that tag's page. They are links, not buttons - reading a tag page is
+// public, exactly like reading the timeline.
+const TagRow = styled.nav`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+`;
+
+const TagLink = styled(Link)`
+  border: 2px solid var(--meow-line);
+  border-radius: 999px;
+  background: var(--meow-hover);
+  color: var(--meow-primary);
+  padding: 3px 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--meow-accent);
+    text-decoration: underline;
+  }
+`;
+
 const HiddenBadge = styled.p`
   margin: 0 0 8px;
   display: inline-block;
@@ -203,6 +229,16 @@ export default function PostCard({ post, user, onDelete }) {
       {isHidden && <HiddenBadge role="status">Hidden by a moderator</HiddenBadge>}
 
       <Body>{post.content}</Body>
+
+      {(post.tags ?? []).length > 0 && (
+        <TagRow aria-label="Hashtags on this post">
+          {post.tags.map((tag) => (
+            <TagLink key={tag} to={`/tag/${encodeURIComponent(tag)}`}>
+              #{tag}
+            </TagLink>
+          ))}
+        </TagRow>
+      )}
 
       {likeError && (
         <p role="alert" style={{ color: 'var(--meow-error)', margin: '8px 0 0' }}>{likeError}</p>

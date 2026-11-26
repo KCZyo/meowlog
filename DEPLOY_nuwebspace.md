@@ -3,7 +3,7 @@
 > 兩段：A 你喺 WinSCP/phpMyAdmin 做嘅事（或者叫 agent 直接 SFTP 上，方法一樣）；B 上傳完成之後嘅 remote 驗證。
 > 全部檔案已經 staging 喺 `MeowLogApp\_deploy\`，直接喺 WinSCP 拖，唔好由 project 其他位置拖（避免拖錯 dist 舊版或者 config.local.php）。
 >
-> > **目前狀態（2026-11-25 第二更）：email-verification 已上線。** DB 多跑 `migrate-v6.sql`（users.email_verified + email_verifications + verify_attempts，舊帳戶全部回填 1，新 schema DEFAULT 0），SW `meowlog-v13`（v13 = /verify-email 頁 + settings 要 6-digit code；v12 = forgot/reset 頁 + comment Delete）。**Smoke 164/164、PWA 53/53、live ladder + 真 Gmail E2E 10/10**（register→pending→403 login→inject code→verify→login→send-code→wrong code 403→right code change→新 pw login）。Live 有 `Testing1` 帳戶（你自己開嘅，已標記 verified）。
+> > **目前狀態（2026-11-26 更新）：hashtag 已上線。** DB 已跑 `migrate-v7.sql`（post_tags 表；agent 已經用 one-off helper 喺 live DB 執行咗並且確認 post_tags 存在 — 唔好再跑一次，跑多次會 report ALREADY，helper 同 sql 檔已自動刪除）。SW `meowlog-v18`（v17 = accessibility/robots；v16 = dark mode + draft autosave + optimistic likes + security headers；v15 = verify 後直接入場；v14 = /verify-email route fix）。新 route：`GET tags/{tag}` + 前端 `/tag/:tag`；`extract_hashtags()` 喺 posts.php（lower-case、最多 10 個、`C#`/`10#` 唔算）。Post create 有一個 lastInsertId 次序 bug 已經修（sync_post_tags 自己 INSERT 會覆蓋 post id）。**Smoke 181/181、PWA 54/54、live hashtag ladder 全過**（含 unicode tag #貓咪測試、edit re-derive、cascade 清理；live DB 返 4 users / 8 posts）。舊 bundle `index-DrKjYPoL.js` 已喺 remote 刪走。
 
 > **2026-11-25 comment 功能上線實測**：後端 `posts/{id}/comments`（GET/POST）+ `attach_comment_counts`、前端 PostCard 💬 計數 link、seed-demo.sql 已加入 6 個 demo comments。本地 smoke **131/131**、PWA **53/53**、live ladder **10/10**（posts 全部帶 commentCount、post7=2 replies、stale bundle 已删）。**注意：live DB 嘅 comment 係經 API 加嘅，唔係 seed import；如果 ever re-seed，先清 post_comments 再 import，唔係 UNIQUE id 會撞。**
 

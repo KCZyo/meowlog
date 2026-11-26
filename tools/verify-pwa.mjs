@@ -406,6 +406,7 @@ async function main() {
       { path: '/me', landsOn: '/signin', expect: 'Welcome back!' },
       { path: '/settings', landsOn: '/signin', expect: 'Welcome back!' },
       { path: '/admin', landsOn: '/signin', expect: 'Welcome back!' },
+      { path: '/tag/coursework', expect: 'Posts tagged #coursework' },
       { path: '/nothing-here', expect: 'This page does not exist' },
     ];
 

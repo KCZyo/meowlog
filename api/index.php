@@ -14,6 +14,7 @@
  *   PUT    api/index.php?meowlog_route=posts/12     -> handle_post_update(12, $body)
  *   DELETE api/index.php?meowlog_route=posts/12     -> handle_post_delete(12)
  *   GET    api/index.php?meowlog_route=users/alex   -> handle_user_get('alex')
+ *   GET    api/index.php?meowlog_route=tags/cats    -> posts tagged #cats
  *
  *   GET    api/index.php?meowlog_route=admin/posts            -> handle_admin_posts()
  *   PUT    api/index.php?meowlog_route=admin/posts/7/status   -> handle_admin_post_status(7, ...)
@@ -250,6 +251,15 @@ function dispatch(string $method, array $segments, array $body): array
             }
             require_method($method, ['GET', 'PUT', 'DELETE']);
             break; // unreachable: require_method always throws
+
+        case 'tags':
+            // GET tags/{tag}: posts carrying that hashtag, newest first, same
+            // cursor rules as the timeline. Public, like the timeline itself.
+            require_method($method, ['GET']);
+            if ($argument === null) {
+                throw new ApiException('Please add a tag, for example tags/cats.', 404);
+            }
+            return handle_tag_timeline($argument, $_GET);
 
         case 'users':
             require_method($method, ['GET']);

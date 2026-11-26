@@ -2,7 +2,7 @@
 // frontend/src/App.jsx
 // -------------------------------------------------------------------------------------
 // Holds the single piece of application-wide state - who is signed in - in component
-// state, passes it down as props and defines the ten routes of the SPA. The Emotion
+// state, passes it down as props and defines the routes of the SPA. The Emotion
 // theme below simply re-exports the palette that global.css defines as custom
 // properties, so the colours are still written in exactly one place.
 // =====================================================================================
@@ -27,6 +27,7 @@ import AdminPage from './pages/AdminPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
+import TagPage from './pages/TagPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
@@ -169,6 +170,7 @@ export default function App() {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/u/:username" element={<ProfilePage user={user} />} />
+              <Route path="/tag/:tag" element={<TagPage user={user} />} />
               <Route path="/me" element={<MePage user={user} sessionLoaded={sessionLoaded} />} />
               <Route path="/p/:id" element={<PostPage user={user} />} />
               <Route path="/p/:id/edit" element={<EditPostPage user={user} />} />

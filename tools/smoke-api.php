@@ -805,6 +805,63 @@ $api->asFreshVisitor();
 check('The session is back with the smoke-test author', $status === 200, "status {$status}");
 
 // =========================================================================================
+// 8e. Hashtags: tags are derived from post text, normalised lower-case, and each tag
+// has its own public timeline with the same cursor rules. Editing a post re-derives
+// its tags - content stays the single source of truth.
+// =========================================================================================
+[$status, $body] = $api->call('POST', 'posts', ['content' => 'Hashtag checks #SmokeTag and #cats']);
+check('A post with hashtags is accepted', $status === 200, "status {$status}");
+$tagPostId = (int) ($body['post']['id'] ?? 0);
+$tagTags = $body['post']['tags'] ?? [];
+check('The answer carries the tags, lower-cased', in_array('smoketag', $tagTags, true) && in_array('cats', $tagTags, true), json_encode($tagTags));
+
+[$status, $body] = $api->call('GET', 'posts/' . $tagPostId);
+check('A single-post answer carries tags too', $status === 200 && in_array('smoketag', $body['post']['tags'] ?? [], true), json_encode($body['post']['tags'] ?? null));
+
+[$status, $body] = $api->call('GET', 'tags/SmokeTag');
+check('The tag page is public and case-insensitive', $status === 200 && ($body['tag'] ?? '') === 'smoketag', "status {$status}");
+$tagIds = array_map('intval', array_column($body['posts'] ?? [], 'id'));
+check('The tagged post is on its tag page', in_array($tagPostId, $tagIds, true), json_encode($tagIds));
+check('The tag page never lists the whole timeline', count($tagIds) === 1, count($tagIds) . ' posts');
+
+[$status, $body] = $api->call('GET', 'tags/smoketag&before=' . urlencode('2000-01-01 00:00:00') . '&before_id=' . $tagPostId);
+check('The tag page speaks the same cursor as the timeline', $status === 200 && ($body['posts'] ?? []) === [], "status {$status}");
+
+[$status, $body] = $api->call('GET', 'tags/nothingcarvesthistag');
+check('An unused tag answers an honest empty page, not 404', $status === 200 && ($body['posts'] ?? []) === [], "status {$status}");
+
+[$status, $body] = $api->call('GET', 'tags/10numbers');
+check('A tag that does not start with a letter is refused (400)', $status === 400, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'posts', ['content' => 'C# is a language and 10# is not a tag']);
+$decoyId = (int) ($body['post']['id'] ?? 0);
+check('Text that only looks like a tag stays text', $status === 200 && ($body['post']['tags'] ?? []) === [], json_encode($body['post']['tags'] ?? null));
+
+[$status, $body] = $api->call('PUT', 'posts/' . $tagPostId, ['content' => 'Now it is only #dogs']);
+check('Editing re-derives the tags', $status === 200 && ($body['post']['tags'] ?? []) === ['dogs'], json_encode($body['post']['tags'] ?? null));
+[$status, $body] = $api->call('GET', 'tags/smoketag');
+check('The old tag no longer lists the edited post', $status === 200 && ($body['posts'] ?? []) === [], "status {$status}");
+[$status, $body] = $api->call('GET', 'posts/' . $tagPostId);
+check('The timeline answer for the edited post shows the new tags', ($body['post']['tags'] ?? []) === ['dogs'], json_encode($body['post']['tags'] ?? null));
+
+[$status, $body] = $api->call('GET', 'posts');
+$byId = [];
+foreach ($body['posts'] ?? [] as $cardRow) {
+    $byId[(int) ($cardRow['id'] ?? 0)] = $cardRow['tags'] ?? null;
+}
+check('Timeline cards carry their tags', ($byId[$tagPostId] ?? null) === ['dogs'], json_encode($byId[$tagPostId] ?? null));
+
+// Tidy the hashtag posts away now: section 10 only deletes the post under test, and
+// leaving these behind would leave empty tag rows and shift the seed counts.
+$api->call('DELETE', 'posts/' . $tagPostId);
+$api->call('DELETE', 'posts/' . $decoyId);
+$tagRows = db()->prepare('SELECT COUNT(1) AS n FROM post_tags WHERE post_id IN (:a, :b)');
+$tagRows->bindValue(':a', $tagPostId, PDO::PARAM_INT);
+$tagRows->bindValue(':b', $decoyId, PDO::PARAM_INT);
+$tagRows->execute();
+check('Cascade removed the tag rows with the posts', (int) ($tagRows->fetch()['n'] ?? -1) === 0);
+
+// =========================================================================================
 // 9. Text that looks like an attack is stored as text and nothing else.
 // =========================================================================================
 $nasty = '<script>alert(1)</script> Robert"); DROP TABLE posts; --';

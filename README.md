@@ -27,6 +27,7 @@ db/
   schema-local.sql        tables for the local XAMPP/MariaDB database
   schema-nuwebspace.sql   the same tables without CREATE DATABASE/USE, for phpMyAdmin
   migrate-v2-admin.sql    one-off ALTERs that bring an older database up to the admin version
+  migrate-v3..v7.sql      later one-off migrations (engagement, reset tokens, e-mail codes, hashtags)
   seed-demo.sql           four demo accounts and eight demo posts
 frontend/
   index.html            the shell: title, theme colour, manifest, icons
@@ -35,9 +36,9 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         164 checks against a running API
+  smoke-api.php         181 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
-  verify-pwa.mjs        53 checks against the built app in real Chrome
+  verify-pwa.mjs        54 checks against the built app in real Chrome
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
 (performance / accessibility / best practices / SEO) - raw report kept at
@@ -130,10 +131,14 @@ into the admin role, which is the point of the exercise.
 | `/timeline` | Timeline for everybody, including visitors who have no account |
 | `/signin` | Sign in - its own page, kept friendly like the rest of the app |
 | `/register` | Create an account - likewise its own page |
+| `/verify-email` | Enter the 6-digit code that opens a new account |
+| `/forgot-password` | Ask for a reset link by e-mail |
+| `/reset-password` | Follow the link's token and choose a new password |
 | `/about` | What MeowLog is, the writing rules, the demo accounts, how it is kept safe |
 | `/u/:username` | Public profile with that account's posts |
 | `/me` | My posts (an anonymous visitor is sent to `/signin`) |
 | `/p/:id` | One post |
+| `/tag/:tag` | Every visible post carrying that hashtag, cursor-paged like the timeline |
 | `/p/:id/edit` | Edit form (only the author; a visitor is invited to sign in, a signed-in non-author is told why not) |
 | `/settings` | Change password (an anonymous visitor is sent to `/signin`) |
 | `/admin` | Moderation panel - opens only for the moderator account |
@@ -172,6 +177,7 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | `posts/:id` | PUT | yes | author only (403 otherwise); `created_at` does not move |
 | `posts/:id` | DELETE | yes | author only |
 | `users/:username` | GET | no | profile plus that account's visible posts, never an email or a hash |
+| `tags/:tag` | GET | no | one cursor page of visible posts carrying that hashtag (normalised lower-case) |
 | `admin/posts` | GET | admin | every post with author, status and timestamps, for moderation |
 | `admin/posts/:id/status` | PUT | admin | hide or restore; `updated_at` deliberately does **not** move |
 | `admin/posts/:id` | DELETE | admin | moderator-side delete |
@@ -229,7 +235,7 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**164 checks, 164 passed** (it also covers search, cursor
+**181 checks, 181 passed** (it also covers search, cursor
 pagination, the login throttle, likes, comments (including an author deleting their own),
 the cascade cleanup, the whole password-reset flow, and the two code flows (signup
 confirmation and change-password). The suite runs against a throwaway SMTP server
@@ -249,7 +255,7 @@ parsed by Chrome without errors; that both icons exist at their declared sizes a
 square PNGs; that the built app registers a service worker scoped to the whole site which
 controls the page after a reload; that the cache names carry the `meowlog-` version
 prefix; that `offline.html` is precached; that nothing under `/api/` is cached, before or
-after API traffic; that all fourteen route paths answer with their own page - the Welcome
+after API traffic; that all fifteen route paths answer with their own page - the Welcome
 gate on `/`, the public timeline on `/timeline`, the sign-in hints for `/me`, `/settings`
 and `/admin` while nobody is signed in; that the 404 page offers both the timeline and the
 front page; that `index.html` and `offline.html` carry the same brown theme colour; that
@@ -258,7 +264,7 @@ three-lines buttons, and at desktop width a full-width bar with the content colu
 centred under it and capped at a readable width; that the skip-to-content link is present;
 that the development server registers no worker at all; and that after the servers are
 killed a page opened earlier still opens, while a page never opened before gets the static
-offline page. Current result: **53/53 checks passed**.
+offline page. Current result: **54/54 checks passed**.
 
 `verify-pwa.mjs` serves `frontend/dist`, so run `npm run build` in `frontend/` first
 whenever frontend code has changed.
@@ -344,7 +350,7 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
 - Posts are plain text. React renders the content as a text child, so markup typed into a
   post stays harmless text - the API stores it exactly as it arrived.
 - One shared timeline. It is paginated with a cursor (five posts per page plus an
-  "Older posts" button) and searchable with `?q=` over post text. There is no feed
+  "Older posts" button) and searchable with `?q=` over post text. Posts can carry `#hashtags`: the server derives them from the text (lower-cased, max 10 per post, letters first) and each tag gets its own cursor-paged page at `/tag/:tag`. There is no feed
   of your own and no follow graph - that gap versus real microblogs is written up
   deliberately in the coursework report, not hidden.
 - Moderation covers hide / restore / delete only. Banning accounts, a report queue and an

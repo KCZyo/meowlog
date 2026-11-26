@@ -47,6 +47,72 @@ function post_rows(array $rows): array
 }
 
 /**
+ * Extracts hashtags from post text.
+ *
+ * A tag is '#' followed by at least one letter (Unicode-aware, so #貓咪 counts)
+ * and then letters/digits/underscores; it is stored lower-cased without the '#',
+ * so #Cats and #CATS are one tag. Length is capped at 64 (the column) and a
+ * post can carry at most 10 tags - a wall of hashtags is spam, not topicalising.
+ */
+function extract_hashtags(string $content): array
+{
+    // (?<![letter/digit]) keeps C#, F# and 10# out: a tag must start after
+    // whitespace, punctuation or the very start of the post.
+    if (preg_match_all('/(?<![\\p{L}\\p{N}])#([\\p{L}][\\p{L}\\p{N}_]{0,63})/u', $content, $found) === false) {
+        return [];
+    }
+    $tags = [];
+    foreach (array_unique(array_map('mb_strtolower', $found[1], array_fill(0, count($found[1]), 'UTF-8'))) as $tag) {
+        $tags[] = $tag;
+        if (count($tags) === 10) {
+            break;
+        }
+    }
+    return $tags;
+}
+
+/**
+ * Rebuilds the post_tags rows for one post (derived data: content is the truth).
+ * Called inside the same request as every create/update - delete-then-insert is
+ * simpler and cheaper than diffing, and tags never outlive their post because of
+ * ON DELETE CASCADE.
+ */
+function sync_post_tags(int $postId, string $content): void
+{
+    db()->prepare('DELETE FROM post_tags WHERE post_id = :post_id')->execute([':post_id' => $postId]);
+    $insert = db()->prepare('INSERT IGNORE INTO post_tags (post_id, tag) VALUES (:post_id, :tag)');
+    foreach (extract_hashtags($content) as $tag) {
+        $insert->execute([':post_id' => $postId, ':tag' => $tag]);
+    }
+}
+
+/**
+ * Adds a 'tags' array to each post answer by reading the rows back (a post may
+ * have been edited since the tags were synced, and the timeline needs one query
+ * rather than one per card).
+ */
+function attach_tags(array $posts): array
+{
+    if ($posts === []) {
+        return $posts;
+    }
+    $ids = array_column($posts, 'id');
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $statement = db()->prepare(
+        "SELECT post_id, tag FROM post_tags WHERE post_id IN ({$placeholders}) ORDER BY tag"
+    );
+    $statement->execute($ids);
+    $byPost = [];
+    foreach ($statement->fetchAll() as $row) {
+        $byPost[(int) $row['post_id']][] = $row['tag'];
+    }
+    foreach ($posts as &$post) {
+        $post['tags'] = $byPost[$post['id']] ?? [];
+    }
+    return $posts;
+}
+
+/**
  * GET posts: the public timeline, newest first, one page at a time.
  *
  * Pagination uses a cursor (the created_at + id of the oldest post already shown)
@@ -98,7 +164,7 @@ function handle_posts_list(array $query = []): array
     $hasOlder = count($rows) > TIMELINE_PAGE;
 
     return [
-        'posts' => attach_comment_counts(attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE)))),
+        'posts' => attach_tags(attach_comment_counts(attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE))))),
         'hasOlder' => $hasOlder,
     ];
 }
@@ -127,7 +193,7 @@ function search_posts(string $search): array
     $statement->execute();
 
     return [
-        'posts' => attach_comment_counts(attach_like_counts(post_rows($statement->fetchAll()))),
+        'posts' => attach_tags(attach_comment_counts(attach_like_counts(post_rows($statement->fetchAll())))),
         'query' => $search,
     ];
 }
@@ -179,7 +245,7 @@ function handle_post_get(int $postId): array
         throw new ApiException('Post not found.', 404);
     }
 
-    return ['post' => attach_comment_counts(attach_like_counts(post_rows([$row])))[0]];
+    return ['post' => attach_tags(attach_comment_counts(attach_like_counts(post_rows([$row]))))[0]];
 }
 
 /** POST posts: store a new post for the signed-in user and return it. */
@@ -195,9 +261,15 @@ function handle_posts_create(array $body): array
 
     $statement = db()->prepare('INSERT INTO posts (user_id, content) VALUES (:user_id, :content)');
     $statement->execute([':user_id' => $userId, ':content' => $content]);
+    // Read the new id BEFORE syncing: lastInsertId() follows the most recent
+    // INSERT on the connection, and sync_post_tags() inserts tag rows too.
+    // Grabbing the id afterwards was a real bug - the tags' auto-increment id
+    // was mistaken for the post id, and the answer came back for the wrong post.
+    $newPostId = (int) db()->lastInsertId();
+    sync_post_tags($newPostId, $content);
 
     // Reading the row back keeps the answer identical to a timeline entry.
-    return handle_post_get((int) db()->lastInsertId());
+    return handle_post_get($newPostId);
 }
 
 /** PUT posts/{id}: replace the content of the signed-in user's own post. */
@@ -217,6 +289,7 @@ function handle_post_update(int $postId, array $body): array
     // created_at is untouched, so the post keeps its place in the timeline.
     $statement = db()->prepare('UPDATE posts SET content = :content WHERE id = :id AND user_id = :user_id');
     $statement->execute([':content' => $content, ':id' => $postId, ':user_id' => $ownerId]);
+    sync_post_tags($postId, $content);
 
     return handle_post_get($postId);
 }
@@ -231,6 +304,56 @@ function handle_post_delete(int $postId): array
     $statement->execute([':id' => $postId, ':user_id' => $ownerId]);
 
     return ['ok' => true, 'id' => $postId];
+}
+
+/**
+ * GET tags/{tag}: the same timeline query, filtered to posts carrying the tag.
+ *
+ * Only visible posts answer, the keyset cursor is shared with the main timeline,
+ * and the tag is matched exactly (already normalised). An unknown tag is not an
+ * error - it answers with an empty page, the same shape as an empty timeline, so
+ * the frontend shows one honest empty state instead of two similar failures.
+ */
+function handle_tag_timeline(string $tag, array $query = []): array
+{
+    $tag = mb_strtolower(trim($tag), 'UTF-8');
+    if (preg_match('/^[\p{L}][\p{L}\p{N}_]{0,63}$/u', $tag) !== 1) {
+        throw new ApiException('That is not a valid tag.', 400);
+    }
+
+    [$cursorAt, $cursorId] = read_timeline_cursor($query);
+
+    $where = "WHERE pt.tag = :tag AND p.status = 'visible'";
+    if ($cursorAt !== null) {
+        $where .= ' AND (p.created_at < :cursor_at OR (p.created_at = :cursor_at_same AND p.id < :cursor_id))';
+    }
+
+    $statement = db()->prepare(
+        'SELECT ' . POST_FIELDS . '
+         FROM post_tags pt
+         INNER JOIN posts p ON p.id = pt.post_id
+         INNER JOIN users u ON u.id = p.user_id
+         ' . $where . '
+         ORDER BY p.created_at DESC, p.id DESC
+         LIMIT :limit'
+    );
+    $statement->bindValue(':tag', $tag);
+    if ($cursorAt !== null) {
+        $statement->bindValue(':cursor_at', $cursorAt);
+        $statement->bindValue(':cursor_at_same', $cursorAt);
+        $statement->bindValue(':cursor_id', $cursorId, PDO::PARAM_INT);
+    }
+    $statement->bindValue(':limit', TIMELINE_PAGE + 1, PDO::PARAM_INT);
+    $statement->execute();
+
+    $rows = $statement->fetchAll();
+    $hasOlder = count($rows) > TIMELINE_PAGE;
+
+    return [
+        'posts' => attach_tags(attach_comment_counts(attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE))))),
+        'hasOlder' => $hasOlder,
+        'tag' => $tag,
+    ];
 }
 
 /**
