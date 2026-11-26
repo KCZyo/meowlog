@@ -36,11 +36,11 @@ return [
     // Where the frontend lives, so reset links point at the right place.
     'app_url' => 'https://w26047798.nuwebspace.co.uk',
 
-    // MeowAssist: point at the Cloudflare quick tunnel that fronts Ollama on the
-    // home Mac mini, e.g. https://random-words.trycloudflare.com. The same secret
-    // string must be passed to cloudflared (--basic-auth user:SECRET) so only this
-    // server may call it. Empty assist_url keeps the feature switched off.
+    // MeowAssist: point at the ngrok tunnel that fronts Ollama on the home Mac
+    // mini, e.g. https://random-words-joined.ngrok-free.dev. The same secret pair
+    // must be passed to ngrok (--basic-auth user:SECRET) so only this server may
+    // call it. Empty assist_url keeps the feature switched off.
     'assist_url' => '',
-    'assist_model' => 'gemma3n:e4b',
+    'assist_model' => 'gemma4:e4b',
     'assist_key' => 'meowlog:REPLACE_WITH_TUNNEL_SECRET',
 ];

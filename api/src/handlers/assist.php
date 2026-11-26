@@ -59,6 +59,11 @@ function assist_generate(string $url, string $model, string $prompt): string
         'model' => $model,
         'prompt' => $prompt,
         'stream' => true,
+        // gemma4:e4b is a reasoning model: without this line it spends the whole
+        // num_predict budget thinking and the "response" field stays empty
+        // (found live on the first real call through the tunnel). think:false
+        // makes it answer directly; harmless for Ollama models without thinking.
+        'think' => false,
         'options' => ['temperature' => 0.3, 'num_predict' => 300],
     ], JSON_UNESCAPED_UNICODE);
 
