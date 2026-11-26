@@ -79,7 +79,7 @@ const actionBase = `
   border-radius: 8px;
   border: 2px solid var(--meow-primary);
   background: var(--meow-primary);
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   padding: 6px 12px;
   cursor: pointer;
   font: inherit;
@@ -98,7 +98,7 @@ const DeleteButton = styled.button`
   border-color: var(--meow-error);
 
   &:hover {
-    background: #fdeaea;
+    background: var(--meow-danger-soft);
   }
 `;
 
@@ -128,7 +128,7 @@ const CommentLink = styled(Link)`
   font-variant-numeric: tabular-nums;
 
   &:hover {
-    background: #f3ece3;
+    background: var(--meow-hover);
   }
 `;
 
@@ -158,15 +158,26 @@ export default function PostCard({ post, user, onDelete }) {
   const [likeBusy, setLikeBusy] = useState(false);
   const [likeError, setLikeError] = useState('');
 
+  // Optimistic UI: the button flips the instant it is pressed instead of waiting
+  // for the round trip. The server's answer then confirms (it always carries the
+  // true count); if the request fails outright, the previous values are restored
+  // and the error is shown. A pending request still locks the button so a double
+  // click cannot race two updates.
   async function toggleLike() {
     if (likeBusy) return;
+    const wasLiked = liked;
+    const wasCount = likes;
     setLikeBusy(true);
     setLikeError('');
+    setLiked(!wasLiked);
+    setLikes(wasCount + (wasLiked ? -1 : 1));
     try {
-      const answer = liked ? await unlikePost(post.id) : await likePost(post.id);
+      const answer = wasLiked ? await unlikePost(post.id) : await likePost(post.id);
       setLikes(answer.likes);
       setLiked(answer.likedByMe);
     } catch (problem) {
+      setLiked(wasLiked);
+      setLikes(wasCount);
       setLikeError(problem.message);
     } finally {
       setLikeBusy(false);

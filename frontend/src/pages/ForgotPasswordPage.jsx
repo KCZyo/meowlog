@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={busy || email.trim() === ''}
-              style={{ padding: '9px 14px', border: '2px solid var(--meow-primary)', borderRadius: 'var(--meow-radius)', background: 'var(--meow-primary)', color: '#fff8e7', fontWeight: 600, cursor: 'pointer' }}
+              style={{ padding: '9px 14px', border: '2px solid var(--meow-primary)', borderRadius: 'var(--meow-radius)', background: 'var(--meow-primary)', color: 'var(--meow-on-primary)', fontWeight: 600, cursor: 'pointer' }}
             >
               {busy ? 'Sending…' : 'Send reset link'}
             </button>

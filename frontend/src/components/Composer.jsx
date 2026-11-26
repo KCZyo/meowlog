@@ -57,12 +57,15 @@ export default function Composer({ onCreated }) {
       <h2>New post</h2>
       {!online && <StatusMessage variant="info">You are offline - posting needs a connection.</StatusMessage>}
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
+      {/* draftSlot ties the autosaved draft to this composer instance: bumping
+          draftKey after a successful send starts a fresh, empty slot. */}
       <PostEditor
         key={draftKey}
         initialContent=""
         submitLabel="Post it"
         submitting={sending}
         onSubmit={send}
+        draftSlot="timeline"
       />
     </Panel>
   );

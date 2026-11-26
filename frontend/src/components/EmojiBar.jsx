@@ -38,7 +38,7 @@ const Shortcut = styled.button`
 
   &:hover {
     border-color: var(--meow-accent);
-    background: #fff1d8;
+    background: var(--meow-chip);
   }
 `;
 

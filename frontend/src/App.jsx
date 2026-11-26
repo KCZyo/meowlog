@@ -69,10 +69,45 @@ const OfflineNotice = styled.p`
   font-weight: 600;
 `;
 
+/**
+ * Theme: a stored preference wins; with none stored the app follows the system's
+ * prefers-color-scheme. The choice is written back to localStorage (per device) and
+ * applied as data-theme on <html>, which flips the CSS custom properties in
+ * global.css. Components never pick colours themselves, so nothing else changes.
+ */
+const THEME_KEY = 'meowlog-theme';
+
+function initialTheme() {
+  try {
+    const stored = localStorage.getItem(THEME_KEY);
+    if (stored === 'dark' || stored === 'light') return stored;
+  } catch {
+    /* private mode can block storage - fall through to the system preference */
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 export default function App() {
   const [user, setUser] = useState(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
+  // (the word `theme` is Emotion's prop name - this state is the *name* of the
+  // active palette, so it keeps a distinct name and never shadows the theme object)
+  const [themeName, setThemeName] = useState(initialTheme);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = themeName;
+    // The install/browser chrome follows too: theme-color is rewritten to match.
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', themeName === 'dark' ? '#241b15' : '#5d4037');
+    try {
+      localStorage.setItem(THEME_KEY, themeName);
+    } catch {
+      /* not fatal: the theme still works, it just does not survive a reload */
+    }
+  }, [themeName]);
+
+  const toggleTheme = () => setThemeName((current) => (current === 'dark' ? 'light' : 'dark'));
 
   // Who is signed in? Asked once when the app starts; every page gets the answer as a
   // prop so nothing has to ask twice.
@@ -101,7 +136,7 @@ export default function App() {
         <a className="visually-hidden" href="#main-content">
           Skip to main content
         </a>
-        <NavBar user={user} onSignedOut={() => setUser(null)} />
+        <NavBar user={user} onSignedOut={() => setUser(null)} theme={themeName} onToggleTheme={toggleTheme} />
         <Content>
           {!online && (
             <OfflineNotice role="status">

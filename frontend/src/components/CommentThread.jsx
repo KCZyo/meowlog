@@ -47,7 +47,7 @@ const Remove = styled.button`
   cursor: pointer;
   padding: 0;
 
-  &:hover { color: #c0392b; }
+  &:hover { color: var(--meow-error); }
 `;
 
 const Form = styled.form`
@@ -72,7 +72,7 @@ const Form = styled.form`
     border: 2px solid var(--meow-primary);
     border-radius: var(--meow-radius);
     background: var(--meow-primary);
-    color: #fff8e7;
+    color: var(--meow-on-primary);
     font: inherit;
     font-weight: 600;
     cursor: pointer;

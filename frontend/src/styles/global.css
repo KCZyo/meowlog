@@ -22,6 +22,44 @@
   --meow-radius: 12px;
   --meow-gap: 16px;
   --meow-font: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+
+  /* --- role-based tokens (components use these, never raw hex) --- */
+  --meow-on-primary: #fff8e7; /* text sitting on the primary brown */
+  --meow-on-primary-soft: rgba(255, 248, 231, 0.18); /* hover on primary */
+  --meow-on-primary-line: rgba(255, 248, 231, 0.55); /* outline on primary */
+  --meow-hover: #f3ece3; /* light hover fill on surfaces */
+  --meow-chip: #fff1d8; /* emoji chips */
+  --meow-danger-soft: #fdeaea; /* delete hover fill */
+  --meow-overlay: rgba(51, 39, 32, 0.55); /* dialog backdrop */
+  --meow-shadow: rgba(0, 0, 0, 0.28); /* drop shadows */
+}
+
+/* ---------------------------------------------------------------------------
+   Dark mode. The same tokens, remapped. App.jsx flips data-theme="dark" on
+   <html> from a stored preference (falling back to prefers-color-scheme), and
+   every component follows automatically because none of them hard-codes a hex.
+   Colours keep the design document's brown identity, lifted for dark surfaces;
+   contrast was checked against WCAG AA (>= 4.5:1 for body text).
+   --------------------------------------------------------------------------- */
+html[data-theme='dark'] {
+  --meow-background: #241b15; /* deep roasted brown page */
+  --meow-text: #f2e8db; /* warm off-white body text */
+  --meow-primary: #c8a288; /* header and buttons, lifted */
+  --meow-accent: #e8a877; /* decorative highlights */
+  --meow-surface: #2f241c; /* cards and forms */
+  --meow-error: #e07a7a; /* errors, lifted for dark */
+
+  --meow-muted: #b3a294; /* secondary text */
+  --meow-line: #4a3a2d; /* card borders */
+
+  --meow-on-primary: #241b15; /* dark text on lifted primary */
+  --meow-on-primary-soft: rgba(36, 27, 21, 0.18);
+  --meow-on-primary-line: rgba(36, 27, 21, 0.55);
+  --meow-hover: #3a2d22;
+  --meow-chip: #3a2d22;
+  --meow-danger-soft: #4a2824;
+  --meow-overlay: rgba(10, 7, 5, 0.65);
+  --meow-shadow: rgba(0, 0, 0, 0.55);
 }
 
 /* Predictable box model and no surprise margins. */

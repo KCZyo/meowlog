@@ -37,6 +37,23 @@
 declare(strict_types=1);
 
 require __DIR__ . '/src/http.php';            // json helpers + ApiException
+
+/* ---------------------------------------------------------------------
+ * Security headers on every API answer. nuwebspace fronts Apache with an
+ * nginx proxy that does not honour the Header directives in .htaccess
+ * (a probe header proved it), so the policy is set for real here. The
+ * document itself carries a CSP meta tag instead - a static file cannot
+ * run header(). 'unsafe-inline' appears only for styles because Emotion
+ * writes <style> tags; scripts stay strictly same-origin, which is the
+ * part that actually blocks injection.
+ * ------------------------------------------------------------------- */
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()');
+if (PHP_SAPI !== 'cli') {
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+}
 require __DIR__ . '/src/db.php';              // configuration + PDO connection
 require __DIR__ . '/src/security.php';        // session + CSRF helpers
 require __DIR__ . '/src/validation.php';      // shared validators

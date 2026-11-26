@@ -54,7 +54,7 @@ const buttonBase = `
   border-radius: 8px;
   border: 2px solid var(--meow-primary);
   background: var(--meow-primary);
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   padding: 6px 12px;
   cursor: pointer;
   font: inherit;
@@ -72,7 +72,7 @@ const Danger = styled.button`
   color: var(--meow-error);
   border-color: var(--meow-error);
 
-  &:hover { background: #fdeaea; }
+  &:hover { background: var(--meow-danger-soft); }
 `;
 
 const StatusTag = styled.strong`

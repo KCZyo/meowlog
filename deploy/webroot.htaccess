@@ -15,3 +15,22 @@ RewriteRule ^ index.html [L]
 
 # Even if mod_rewrite is unavailable, hand 404s to the app shell.
 ErrorDocument 404 /index.html
+
+# Security headers. This block is kept (guarded by IfModule so it can never break
+# the site), but on nuwebspace it is NOT the layer that takes effect: the host runs
+# nginx in front of Apache and its proxy does not honour these Header directives -
+# a deliberate probe header never reached the browser. The enforced layers are therefore
+# the CSP meta tag in frontend/index.html (a static document cannot set frame-ancestors
+# by meta, and nginx already sends X-Frame-Options) plus real header() calls at the top
+# of api/index.php for every API answer. See DEPLOY_nuwebspace.md.
+<IfModule mod_headers.c>
+  # Everything comes from this origin only: no third-party scripts, frames, objects.
+  # 'unsafe-inline' for styles is required by Emotion (it writes <style> tags);
+  # scripts stay strict ('self') which is the part that actually stops injection.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  # Force HTTPS for a year once the visitor is on HTTPS (site is HTTPS-only anyway).
+  Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+</IfModule>

@@ -49,7 +49,7 @@ const Bar = styled.nav`
   top: 0;
   z-index: 10;
   background: var(--meow-primary);
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   padding: 10px var(--meow-gap);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -108,7 +108,7 @@ const Tab = styled(NavLink)`
   color: inherit;
   text-decoration: none;
 
-  &:hover { background: rgba(255, 248, 231, 0.18); }
+  &:hover { background: var(--meow-on-primary-soft); }
 
   &[aria-current='page'] {
     background: var(--meow-accent);
@@ -124,12 +124,12 @@ const IconButton = styled.button`
   width: 42px;
   height: 42px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 248, 231, 0.55);
+  border: 2px solid var(--meow-on-primary-line);
   background: transparent;
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   cursor: pointer;
 
-  &:hover { background: rgba(255, 248, 231, 0.18); }
+  &:hover { background: var(--meow-on-primary-soft); }
 
   &[aria-expanded='true'] {
     background: var(--meow-accent);
@@ -145,14 +145,14 @@ const Pill = styled.button`
   gap: 8px;
   padding: 7px 14px;
   border-radius: 999px;
-  border: 2px solid rgba(255, 248, 231, 0.55);
+  border: 2px solid var(--meow-on-primary-line);
   background: transparent;
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 
-  &:hover { background: rgba(255, 248, 231, 0.18); }
+  &:hover { background: var(--meow-on-primary-soft); }
 
   &[aria-expanded='true'] {
     background: var(--meow-accent);
@@ -173,11 +173,11 @@ const Panel = styled.ul`
   flex-direction: column;
   gap: 4px;
   min-width: 210px;
-  background: #fff8e7;
+  background: var(--meow-background);
   color: var(--meow-text);
   border: 2px solid var(--meow-accent);
   border-radius: 12px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 10px 24px var(--meow-shadow);
 `;
 
 const panelItemStyles = `
@@ -193,7 +193,7 @@ const panelItemStyles = `
   text-align: left;
   cursor: pointer;
 
-  &:hover { background: rgba(230, 126, 34, 0.16); }
+  &:hover { background: rgba(217, 139, 95, 0.22); }
 
   &[aria-current='page'] {
     background: var(--meow-accent);
@@ -223,7 +223,7 @@ const Note = styled.p`
   margin: 0;
   text-align: center;
   font-size: 0.9rem;
-  color: #fff8e7;
+  color: var(--meow-on-primary);
 `;
 
 /**
@@ -251,17 +251,17 @@ function CatBalloon() {
       <ellipse cx="29.6" cy="24.6" rx="2.1" ry="1.2" fill="var(--meow-primary)" fillOpacity="0.4" />
 
       {/* big eyes, each with a catchlight */}
-      <ellipse cx="19.1" cy="20.1" rx="2.1" ry="2.4" fill="var(--meow-primary)" />
-      <ellipse cx="28.9" cy="20.1" rx="2.1" ry="2.4" fill="var(--meow-primary)" />
+      <ellipse cx="19.1" cy="20.1" rx="2.1" ry="2.4" fill="var(--meow-text)" />
+      <ellipse cx="28.9" cy="20.1" rx="2.1" ry="2.4" fill="var(--meow-text)" />
       <circle cx="18.3" cy="18.7" r="1.0" fill="#fffdf7" />
       <circle cx="28.0" cy="18.7" r="1.0" fill="#fffdf7" />
 
       {/* tiny nose over a "w" mouth */}
-      <path d="M22.9 23.3 H25.1 L24 24.8 Z" fill="var(--meow-primary)" />
+      <path d="M22.9 23.3 H25.1 L24 24.8 Z" fill="var(--meow-text)" />
       <path
         d="M22.2 25.2 C22.6 26.5 23.6 26.5 24 25.0 C24.4 26.5 25.4 26.5 25.8 25.2"
         fill="none"
-        stroke="var(--meow-primary)"
+        stroke="var(--meow-text)"
         strokeWidth="1.4"
         strokeLinecap="round"
       />
@@ -269,7 +269,7 @@ function CatBalloon() {
       {/* whiskers */}
       <path
         d="M9.6 22.2 L15.4 23.1 M9.7 25.3 L15.4 24.7 M38.4 22.2 L32.6 23.1 M38.3 25.3 L32.6 24.7"
-        stroke="var(--meow-primary)"
+        stroke="var(--meow-text)"
         strokeWidth="1.0"
         strokeLinecap="round"
         fill="none"
@@ -302,6 +302,27 @@ function Hamburger() {
   );
 }
 
+/** A crescent moon - the dark-theme handle (shown while the light theme is active). */
+function Moon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/** A sun - the light-theme handle (shown while the dark theme is active). */
+function Sun() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <circle cx="12" cy="12" r="4.6" fill="currentColor" />
+      <g stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3 19 19M19 5l-1.7 1.7M6.7 17.3 5 19" />
+      </g>
+    </svg>
+  );
+}
+
 /** A small person - the account handle. */
 function Person() {
   return (
@@ -312,7 +333,7 @@ function Person() {
   );
 }
 
-export default function NavBar({ user, onSignedOut }) {
+export default function NavBar({ user, onSignedOut, theme = 'light', onToggleTheme }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const narrow = useIsNarrow();
@@ -435,6 +456,15 @@ export default function NavBar({ user, onSignedOut }) {
       {!narrow && wideLinks}
 
       <Right>
+        {onToggleTheme && (
+          <IconButton
+            type="button"
+            aria-label={theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'}
+            onClick={onToggleTheme}
+          >
+            {theme === 'dark' ? <Sun /> : <Moon />}
+          </IconButton>
+        )}
         {narrow ? (
           <>
             <IconButton

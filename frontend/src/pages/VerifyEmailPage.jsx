@@ -41,7 +41,7 @@ const Input = styled.input`
 
 const Go = styled.button`
   background: var(--meow-primary);
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   border: 2px solid var(--meow-primary);
   border-radius: 8px;
   padding: 9px 16px;

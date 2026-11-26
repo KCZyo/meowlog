@@ -13,6 +13,12 @@
     <link rel="icon" type="image/png" href="/pwa-icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/pwa-icons/icon-192.png" />
     <meta name="theme-color" content="#5D4037" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Content-Security-Policy as a meta tag: the hosting's nginx front end
+         drops the CSP sent from .htaccess, and nginx cannot strip a tag inside the
+         document. frame-ancestors has no meta form, so api/index.php sends that one
+         as a real header and the host itself already sends X-Frame-Options. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'self'" />
   </head>
   <body>
     <div id="root"></div>

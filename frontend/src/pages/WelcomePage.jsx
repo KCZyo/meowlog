@@ -39,7 +39,7 @@ const Big = styled(Link)`
   border: 2px solid var(--meow-primary);
   border-radius: 999px;
   background: var(--meow-primary);
-  color: #fff8e7;
+  color: var(--meow-on-primary);
   font-weight: 700;
   text-decoration: none;
 

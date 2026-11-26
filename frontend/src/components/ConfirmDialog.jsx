@@ -12,7 +12,7 @@ import styled from '@emotion/styled';
 const Backdrop = styled.div`
   position: fixed;
   inset: 0;
-  background: rgba(51, 39, 32, 0.55);
+  background: var(--meow-overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -26,7 +26,7 @@ const Dialog = styled.div`
   border-radius: var(--meow-radius);
   padding: 20px;
   max-width: 26rem;
-  box-shadow: 0 12px 30px rgba(51, 39, 32, 0.3);
+  box-shadow: 0 12px 30px var(--meow-overlay);
 `;
 
 const Buttons = styled.div`
@@ -48,7 +48,7 @@ const Confirm = styled.button`
   ${buttonBase}
   background: var(--meow-error);
   border-color: var(--meow-error);
-  color: #fff8e7;
+  color: var(--meow-on-primary);
 `;
 
 const Cancel = styled.button`
