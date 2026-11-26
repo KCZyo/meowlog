@@ -12,6 +12,7 @@ import { Route, Routes } from 'react-router-dom';
 import { ThemeProvider } from '@emotion/react';
 import styled from '@emotion/styled';
 import NavBar from './components/NavBar.jsx';
+import AssistDock from './components/AssistDock.jsx';
 import StatusMessage from './components/StatusMessage.jsx';
 import { getSession } from './api.js';
 import TimelinePage from './pages/TimelinePage.jsx';
@@ -189,6 +190,11 @@ export default function App() {
             </Routes>
           </div>
         </Content>
+        {/* Coco, the MeowAssist help desk, sits in the bottom-right corner of every
+            page - but only when somebody is signed in AND this deployment has a
+            model configured: the help answers go through the same assist endpoint,
+            which needs the session, the CSRF token and the rate limit. */}
+        {user && assistAvailable && <AssistDock />}
       </Shell>
     </ThemeProvider>
   );

@@ -29,7 +29,7 @@
  *   POST   api/index.php?meowlog_route=email/verify       -> 6-digit signup code opens the account
  *   POST   api/index.php?meowlog_route=email/resend       -> fresh signup code
  *   POST   api/index.php?meowlog_route=password/send-code -> code that unlocks a password change
- *   POST   api/index.php?meowlog_route=assist             -> MeowAssist: shorten a draft / summarise the timeline
+ *   POST   api/index.php?meowlog_route=assist             -> MeowAssist: shorten / summarise / help chat
  *   POST   api/index.php?meowlog_route=posts/12/like      -> like
  *   DELETE api/index.php?meowlog_route=posts/12/like      -> unlike
  *

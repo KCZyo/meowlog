@@ -36,7 +36,7 @@ server, edited through WinSCP). Empty assist_url = feature off, controls hidden.
 
 ## 4. Why this shape
 
-- sign-in + CSRF + 5 calls per 15 minutes per account are enforced before anything
+- sign-in + CSRF + 10 calls per 15 minutes per account are enforced before anything
   leaves the server (tools/smoke-api.php section 8f proves it against a fake Ollama);
 - the system prompt is fixed and the draft is wrapped in <data> tags (prompt-injection
   stance); the answer renders as plain text;
@@ -48,6 +48,17 @@ server, edited through WinSCP). Empty assist_url = feature off, controls hidden.
 - gemma4:e4b is a reasoning model: assist.php sends think:false, otherwise Ollama
   spends the whole num_predict budget on hidden thinking and the visible answer
   comes back empty (found on the first real live call).
+
+## 4b. The corner help desk (Coco)
+
+Signed-in users see a floating calico-cat button in the bottom-right corner of
+every page (components/AssistDock.jsx). It opens a small help chat: one question
+at a time, answered by the same assist endpoint in mode "help". The prompt is a
+fixed fact sheet about this app and the question only travels as <data>, so the
+chat answers about MeowLog and refuses everything else - the fact sheet IS the
+scope boundary. The button only appears when the deployment actually has a model
+configured, so nothing broken shows without the tunnel. Coco is drawn with the
+same palette custom properties as the brand mark, so she flips with dark mode.
 
 ## 5. Demo checklist (Part 2 video)
 

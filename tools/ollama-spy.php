@@ -54,12 +54,18 @@ for ($round = 0; $round < 30; $round += 1) {
 
     $request = json_decode($body, true);
     $prompt = is_array($request) && isset($request['prompt']) ? (string) $request['prompt'] : '';
-    $reply = str_contains($prompt, 'summarise a cat-social feed')
-        ? 'Spy digest: cats, deadlines, and more cats.'
-        : 'Spy rewrote the draft to fit.';
+    if (str_contains($prompt, 'summarise a cat-social feed')) {
+        $reply = "Spy digest: cats, deadlines, and more cats. \u{1F61D}";
+    } elseif (str_contains($prompt, 'help-desk cat of MeowLog')) {
+        $reply = "Spy says: posts hold 280 characters. \u{1F61D}";
+    } else {
+        // The trailing emoji U+1F61D is deliberate: its last byte used to be
+        // eaten by a byte-level trim, and the suite pins that regression.
+        $reply = "Spy rewrote the draft to fit. \u{1F61D}";
+    }
 
     $ndjson = '';
-    foreach (str_split($reply, 12) as $piece) {
+    foreach (mb_str_split($reply, 12, 'UTF-8') as $piece) {
         $ndjson .= json_encode(['response' => $piece]) . "\n";
     }
     $ndjson .= json_encode(['done' => true]) . "\n";

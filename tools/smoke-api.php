@@ -886,11 +886,11 @@ $anon = new Api($base); // a brand-new cookie jar: nobody is signed in on it
 check('An anonymous assist call is refused (401)', $status === 401, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'My long draft about cats and deadlines that needs shortening to fit the limit.']);
-check('shorten returns the spy reply through the API', $status === 200 && ($body['assist']['text'] ?? '') === 'Spy rewrote the draft to fit.', "status {$status} " . json_encode($body['assist'] ?? null));
+check('shorten returns the spy reply through the API', $status === 200 && ($body['assist']['text'] ?? '') === "Spy rewrote the draft to fit. \u{1F61D}", "status {$status} " . json_encode($body['assist'] ?? null));
 check('the assist answer names its mode', ($body['assist']['mode'] ?? '') === 'shorten' && ($body['assist']['subject'] ?? '') === 'draft');
 
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'summarise']);
-check('summarise answers from the newest visible posts', $status === 200 && ($body['assist']['text'] ?? '') === 'Spy digest: cats, deadlines, and more cats.', "status {$status} " . json_encode($body['assist'] ?? null));
+check('summarise answers from the newest visible posts', $status === 200 && ($body['assist']['text'] ?? '') === "Spy digest: cats, deadlines, and more cats. \u{1F61D}", "status {$status} " . json_encode($body['assist'] ?? null));
 
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'chat']);
 check('an unknown mode is refused (400)', $status === 400, "status {$status}");
@@ -898,16 +898,30 @@ check('an unknown mode is refused (400)', $status === 400, "status {$status}");
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => str_repeat('a', 4001)]);
 check('an oversized draft is refused (400)', $status === 400, "status {$status}");
 
-// Rate limit: five per window per account; two were used above, three more pass, six fails.
-for ($i = 0; $i < 3; $i++) {
+// The help desk (Coco in the corner): the question travels as data, the prompt is
+// the fixed fact sheet, and the answer is plain text from the spy.
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'help', 'content' => 'How do hashtags work?']);
+check('help answers through the spy', $status === 200 && ($body['assist']['text'] ?? '') === "Spy says: posts hold 280 characters. \u{1F61D}", "status {$status} " . json_encode($body['assist'] ?? null));
+check('the help answer names its mode', ($body['assist']['mode'] ?? '') === 'help' && ($body['assist']['subject'] ?? '') === 'question');
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'help', 'content' => '   ']);
+check('an empty help question is refused (400)', $status === 400, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'assist', ['mode' => 'help', 'content' => str_repeat('q', 401)]);
+check('an oversized help question is refused (400)', $status === 400, "status {$status}");
+
+// Rate limit: ten per window per account (the corner chat needs headroom).
+// Refusals (400) never record a call, so five valid calls happened above; seven
+// more pass, the eleventh fails.
+for ($i = 0; $i < 7; $i++) {
     [$status] = $api->call('POST', 'assist', ['mode' => 'summarise']);
     if ($status !== 200) {
         break;
     }
 }
-check('the fifth call inside the window still works', $status === 200, "status {$status}");
+check('the tenth call inside the window still works', $status === 200, "status {$status}");
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'summarise']);
-check('the sixth call is rate-limited (429)', $status === 429, "status {$status}");
+check('the eleventh call is rate-limited (429)', $status === 429, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'x'], false);
 check('assist needs the CSRF token like every write', $status === 400, "status {$status}");

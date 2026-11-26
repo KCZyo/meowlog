@@ -31,7 +31,11 @@ function json_response(array $payload, int $status = 200): void
 {
     http_response_code($status);
     // UNESCAPED_UNICODE keeps emoji readable instead of turning them into \uXXXX runs.
-    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    // INVALID_UTF8_SUBSTITUTE is the belt-and-braces: if anything upstream ever
+    // hands over malformed UTF-8, the JSON still goes out (with replacement
+    // characters) instead of json_encode silently returning false and the
+    // response being an empty body.
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 
