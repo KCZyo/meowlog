@@ -38,6 +38,10 @@ tools/
   smoke-api.php         164 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
   verify-pwa.mjs        53 checks against the built app in real Chrome
+
+Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
+(performance / accessibility / best practices / SEO) - raw report kept at
+tools/lighthouse-live-2026-11-26.json; open it at https://googlechrome.github.io/lighthouse/viewer/
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
   db-cleanup.php        look inside the database / remove smoke-test leftovers
   make-icons.ps1        regenerates the PWA icon PNGs from the cat-balloon mark

@@ -1,0 +1,4 @@
+# MeowLog - a cat-themed microblog
+User-agent: *
+Allow: /
+Disallow: /api/

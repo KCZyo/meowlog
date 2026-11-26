@@ -112,7 +112,7 @@ const Tab = styled(NavLink)`
 
   &[aria-current='page'] {
     background: var(--meow-accent);
-    color: var(--meow-text);
+    color: var(--meow-on-accent);
     font-weight: 700;
   }
 `;
@@ -134,7 +134,7 @@ const IconButton = styled.button`
   &[aria-expanded='true'] {
     background: var(--meow-accent);
     border-color: var(--meow-accent);
-    color: var(--meow-text);
+    color: var(--meow-on-accent);
   }
 `;
 
@@ -157,7 +157,7 @@ const Pill = styled.button`
   &[aria-expanded='true'] {
     background: var(--meow-accent);
     border-color: var(--meow-accent);
-    color: var(--meow-text);
+    color: var(--meow-on-accent);
   }
 `;
 
@@ -197,7 +197,7 @@ const panelItemStyles = `
 
   &[aria-current='page'] {
     background: var(--meow-accent);
-    color: var(--meow-text);
+    color: var(--meow-on-accent);
     font-weight: 700;
   }
 `;
@@ -383,9 +383,9 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
   const pageLinks = [
     { to: '/timeline', end: true, label: 'Timeline' },
     { to: '/about', end: false, label: 'About' },
-    ...(user?.role === 'admin'
-      ? [{ to: '/admin', end: false, label: 'Admin', hiddenLabel: ' panel' }]
-      : []),
+    // The accessible name must match the visible text (Lighthouse
+    // label-content-name-mismatch) - so the link is simply 'Admin'.
+    ...(user?.role === 'admin' ? [{ to: '/admin', end: false, label: 'Admin' }] : []),
   ];
 
   const wideLinks = (
@@ -394,7 +394,6 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
         <li key={link.to}>
           <Tab to={link.to} end={link.end}>
             {link.label}
-            {link.hiddenLabel && <span className="visually-hidden">{link.hiddenLabel}</span>}
           </Tab>
         </li>
       ))}
@@ -407,7 +406,6 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
         <li key={link.to}>
           <PanelTab to={link.to} end={link.end}>
             {link.label}
-            {link.hiddenLabel && <span className="visually-hidden">{link.hiddenLabel}</span>}
           </PanelTab>
         </li>
       ))}

@@ -107,13 +107,13 @@ const DeleteButton = styled.button`
 const LikeButton = styled.button`
   ${actionBase}
   background: ${(props) => (props.$liked ? 'var(--meow-accent)' : 'var(--meow-surface)')};
-  color: ${(props) => (props.$liked ? 'var(--meow-text)' : 'var(--meow-primary)')};
+  color: ${(props) => (props.$liked ? 'var(--meow-on-accent)' : 'var(--meow-primary)')};
   border-color: var(--meow-accent);
   font-variant-numeric: tabular-nums;
 
   &:hover {
     background: var(--meow-accent);
-    color: var(--meow-text);
+    color: var(--meow-on-accent);
   }
 `;
 

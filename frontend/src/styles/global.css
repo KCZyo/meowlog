@@ -30,6 +30,11 @@
   --meow-hover: #f3ece3; /* light hover fill on surfaces */
   --meow-chip: #fff1d8; /* emoji chips */
   --meow-danger-soft: #fdeaea; /* delete hover fill */
+  /* Text sitting on the accent chip: dark brown on the light accent passes AA
+     (5.38:1); in the dark palette the accent is lighter so near-black is used
+     (8.29:1). A dedicated token because neither --meow-text nor --meow-on-primary
+     is correct in both palettes. */
+  --meow-on-accent: #332720;
   --meow-overlay: rgba(51, 39, 32, 0.55); /* dialog backdrop */
   --meow-shadow: rgba(0, 0, 0, 0.28); /* drop shadows */
 }
@@ -58,6 +63,7 @@ html[data-theme='dark'] {
   --meow-hover: #3a2d22;
   --meow-chip: #3a2d22;
   --meow-danger-soft: #4a2824;
+  --meow-on-accent: #241b15;
   --meow-overlay: rgba(10, 7, 5, 0.65);
   --meow-shadow: rgba(0, 0, 0, 0.55);
 }
