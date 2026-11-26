@@ -1,0 +1,43 @@
+# MeowLog threat model (STRIDE)
+
+One-page model written the STRIDE way (Spoofing, Tampering, Repudiation,
+Information disclosure, Denial of service, Elevation of privilege). Each row
+names the threat, what MeowLog actually does about it (with the file that does
+it), how it is proven, and what is knowingly left open at coursework scale.
+
+Scope: the live app at https://w26047798.nuwebspace.co.uk - React SPA + a PHP
+front controller (api/index.php) + MariaDB on shared hosting. No payments, no
+third-party data, demo accounts only.
+
+| # | Threat | Example attack | Mitigation in the code | Evidence |
+|---|--------|----------------|------------------------|----------|
+| S | Spoofing a session | Steal or guess the session cookie | `HttpOnly` + `SameSite=Lax` cookies; `session_regenerate_id()` at sign-in (new id after login, so a pre-set id cannot be pinned); bcrypt password hashing (cost 10) | `api/src/security.php`; smoke checks "The session id is replaced at sign-in", cookie-flag checks |
+| S | Spoofing a request | CSRF: a foreign page posts on a victim's behalf | Double-submit CSRF token issued server-side, checked with `hash_equals` on every non-GET; `SameSite=Lax` blocks cross-site POST cookies anyway | `api/src/security.php`; smoke "A request without the CSRF token is refused (400)" |
+| T | Tampering with data | SQL injection via search, tags or post bodies | Every query is a prepared statement with bound parameters - including `LIMIT` binds and the tag/cursor values; no string concatenation of user input anywhere | all handlers; smoke "Suspicious text is accepted as ordinary text / comes back unchanged" (stored as inert text; React escapes at render - never `dangerouslySetInnerHTML`) |
+| T | Tampering with posts | Editing or deleting somebody else's post | Ownership is enforced in SQL (`WHERE id AND user_id`), not just in the UI; wrong-owner answers 403, missing answers 404 | `api/src/handlers/posts.php`; smoke ownership section |
+| R | Repudiation | "I never posted that" / "the moderator never touched it" | Posts keep `created_at` and `updated_at`; moderation status changes deliberately preserve `updated_at = updated_at` so an edited mark never lies; full git history for the codebase itself | moderation smoke check "Hiding and restoring never move updated_at" |
+| I | Information disclosure | Reading emails/hashes through the API | Post/profile/admin answers never carry an email or hash; error shapes are the same for unknown emails at login (and a dummy `password_verify` equalises response time so even timing does not confirm whether an account exists) | handlers + `auth.php`; smoke "A post answer never exposes an email address" |
+| I | Information disclosure | Fetching source/config from the web | `api/.htaccess` denies everything in `api/` except `index.php`; config files live outside the document root naming (`config.php` is 403 even if guessed) | live probe: `/api/config.php` -> 403 |
+| D | Denial of service | Grinding the login endpoint | Per-address throttle: 5 failures inside the window -> 429 before even checking the password; counters cleared on success; caps on posts (280 code points), comments per thread (20), tags per post (10), timeline page (5+1) | `auth.php`; smoke throttle section "The sixth try is refused with 429" |
+| D | Denial of service | Endless timeline reads | Cursor (keyset) pagination keeps every read O(page size); search answers are one bounded page | `posts.php`; smoke cursor walk |
+| E | Elevation of privilege | Normal user calling admin routes, or a forged role in session | Role is re-read from the database on every request (never trusted from the session); admin routes live in their own namespace and answer 401 anonymous / 403 non-admin | `security.php` + `admin.php`; smoke moderation permission matrix |
+| E | Elevation of privilege | Moderator editing post content (power creep) | Deliberate design: no route exists for it - admin can hide/restore/delete only | smoke "An admin cannot rewrite content - the route does not exist (404)" |
+
+## Known open risks (accepted at coursework scale, stated honestly)
+
+1. No IP-level throttling - the throttle is per e-mail address, so an attacker
+   with a list of addresses can still try a few per address. Shared hosting
+   gives no firewall/edge control to fix that properly.
+2. No account lockout or recovery questions beyond the e-mail code - the
+   mailbox itself is the second factor, and its security is out of scope.
+3. Shared hosting runs plain PHP with no WAF; mitigations are therefore all
+   in application code, which is exactly what this model documents.
+4. TLS is provided by the host; certificate management is out of our control.
+
+## Tooling run against the live site
+
+- The two repo suites (smoke 181 checks, PWA 54 checks) act as regression
+  tests for every mitigation above - re-runnable by the marker.
+- Manual header probes (CSP, X-Content-Type-Options, Referrer-Policy via PHP
+  `header()` + a CSP meta in index.html, because the host front layer ignores
+  `.htaccess` Header directives) - recorded in the deploy notes.
