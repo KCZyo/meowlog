@@ -18,6 +18,7 @@ const Backdrop = styled.div`
   justify-content: center;
   padding: var(--meow-gap);
   z-index: 20;
+  animation: meow-backdrop-in 0.18s ease-out;
 `;
 
 const Dialog = styled.div`
@@ -27,6 +28,8 @@ const Dialog = styled.div`
   padding: 20px;
   max-width: 26rem;
   box-shadow: 0 12px 30px var(--meow-overlay);
+  /* Springs in with a slight overshoot - the dialog announces itself. */
+  animation: meow-dialog-in 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
 `;
 
 const Buttons = styled.div`

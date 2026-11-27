@@ -8,7 +8,7 @@
 // =====================================================================================
 
 import { useEffect, useState } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@emotion/react';
 import styled from '@emotion/styled';
 import NavBar from './components/NavBar.jsx';
@@ -63,6 +63,13 @@ const Content = styled.main`
   margin: 0 auto;
   padding: var(--meow-gap);
 
+  /* Route change: the column slides up into place. The JSX keys this element
+     on the pathname, so React re-mounts it per navigation and the entrance
+     plays every time - switching pages stops reading as a hard swap.
+     transform + opacity only: no layout shift, and global.css flattens the
+     whole thing for prefers-reduced-motion. */
+  animation: meow-page-in 0.26s ease-out;
+
   /* The phone bottom bar is position:fixed, so the last card on a page would
      hide behind it without reserved space. Matches NavBar's PHONE_WIDTH. */
   @media (max-width: 640px) {
@@ -98,6 +105,7 @@ function initialTheme() {
 }
 
 export default function App() {
+  const location = useLocation(); // drives the page-change animation key
   const [user, setUser] = useState(null);
   // MeowAssist visibility: the session answer carries whether this deployment
   // has a model configured; the controls stay hidden until it says so.
@@ -157,7 +165,7 @@ export default function App() {
           Skip to main content
         </a>
         <NavBar user={user} onSignedOut={() => { setUser(null); setUnreadCount(0); }} theme={themeName} onToggleTheme={toggleTheme} unreadCount={unreadCount} />
-        <Content>
+        <Content key={location.pathname}>
           {!online && (
             <OfflineNotice role="status">
               You are offline. The pages you have already opened still work, but MeowLog

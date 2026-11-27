@@ -109,6 +109,21 @@ const Brand = styled(Link)`
   &:hover {
     text-decoration: underline;
   }
+
+  /* Personality, hover only: the balloon swings from the string and the cat
+     blinks once. Keyframes live in global.css; reduced-motion flattens them,
+     and transform-origin keeps the swing pivoting at the string, not the
+     middle of the face. */
+  &:hover .cat-mark {
+    animation: meow-wag 0.55s ease;
+    transform-origin: 50% 100%;
+  }
+
+  &:hover .cat-eyelids {
+    animation: meow-blink 0.55s ease;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
 `;
 
 const Links = styled.ul`
@@ -136,6 +151,10 @@ const Tab = styled(NavLink)`
     background: var(--meow-accent);
     color: var(--meow-on-accent);
     font-weight: 700;
+    /* The pill pops the moment it becomes the active tab: the Tab below is
+       keyed on aria-current, so React re-mounts that one link when the route
+       changes and the entrance animation replays. Eyes follow the switch. */
+    animation: meow-tab-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 `;
 
@@ -180,6 +199,22 @@ const BellLink = styled(Link)`
     border-color: var(--meow-accent);
     color: var(--meow-on-accent);
   }
+
+  /* Hover grows the bell a touch - a small cue that it is a control. */
+  &:hover svg { transform: scale(1.12); }
+  svg { transition: transform 0.15s ease; }
+`
+
+// Wrapper around the bell icon that rings when there are unread
+// notifications; the JSX keys it on the count, so each new alert rings.
+const BellRinger = styled.span`
+  display: grid;
+  place-items: center;
+  transform-origin: 50% 15%; /* the bell hangs from its crown */
+
+  ${(props) => (props.$ring
+    ? 'animation: meow-bell-ring 0.9s ease-in-out 0.25s 2;'
+    : '')}
 `;
 
 const UnreadDot = styled.span`
@@ -194,6 +229,10 @@ const UnreadDot = styled.span`
   color: #fffdf7;
   font-size: 0.7rem;
   font-weight: 700;
+  /* Pop in with an overshoot: a new badge cannot be missed. Keyed on the
+     count in the JSX, so the count changing replays the pop. */
+  animation: meow-badge-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transform-origin: center;
   display: grid;
   place-items: center;
 `;
@@ -302,9 +341,17 @@ const BottomTab = styled(NavLink)`
 
   &:hover { background: var(--meow-on-primary-soft); }
 
+  transition: transform 0.12s ease, background-color 0.2s ease;
+
+  &:active {
+    transform: scale(0.94);
+  }
+
   &[aria-current='page'] {
     background: var(--meow-accent);
     color: var(--meow-on-accent);
+    /* Same pop as the wide nav pill - the keyed Tab re-mounts on switch. */
+    animation: meow-tab-pop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 `;
 
@@ -339,7 +386,14 @@ const Note = styled.p`
  */
 function CatBalloon() {
   return (
-    <svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+    <svg
+      className="cat-mark"
+      width="34"
+      height="34"
+      viewBox="0 0 48 48"
+      aria-hidden="true"
+      focusable="false"
+    >
       {/* ears: warm orange with a pale inner ear */}
       <path d="M14.1 4.3 L20.8 19.2 L9.4 19.2 Z" fill="var(--meow-accent)" />
       <path d="M33.9 4.3 L38.6 19.2 L27.2 19.2 Z" fill="var(--meow-accent)" />
@@ -386,6 +440,14 @@ function CatBalloon() {
         strokeLinecap="round"
         fill="none"
       />
+
+      {/* Eyelids for the hover blink: skin-coloured bars that sweep down over
+          the eyes once (meow-blink, defined in global.css). Invisible until
+          the brand link is hovered. */}
+      <g className="cat-eyelids">
+        <rect x="16.6" y="17.2" width="5" height="6.2" rx="2.2" fill="var(--meow-accent)" />
+        <rect x="26.4" y="17.2" width="5" height="6.2" rx="2.2" fill="var(--meow-accent)" />
+      </g>
     </svg>
   );
 }
@@ -509,7 +571,7 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
     <Links>
       {pageLinks.map((link) => (
         <li key={link.to}>
-          <Tab to={link.to} end={link.end}>
+          <Tab key={`${link.to}@${location.pathname}`} to={link.to} end={link.end}>
             {link.label}
           </Tab>
         </li>
@@ -591,8 +653,14 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
             to="/notifications"
             aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
           >
-            <Bell />
-            {unreadCount > 0 && <UnreadDot aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</UnreadDot>}
+            <BellRinger key={`ring-${unreadCount}`} $ring={unreadCount > 0}>
+              <Bell />
+            </BellRinger>
+            {unreadCount > 0 && (
+              <UnreadDot key={`dot-${unreadCount}`} aria-hidden="true">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </UnreadDot>
+            )}
           </BellLink>
         )}
         {narrow ? (
@@ -642,19 +710,19 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
         and stay aria-hidden. */}
     {phone && (
       <BottomBar aria-label="Phone navigation">
-        <BottomTab to="/timeline" end>
+        <BottomTab key={`tl@${location.pathname}`} to="/timeline" end>
           <BottomGlyph aria-hidden="true">🐾</BottomGlyph>
           Timeline
         </BottomTab>
-        <BottomTab to="/about">
+        <BottomTab key={`ab@${location.pathname}`} to="/about">
           <BottomGlyph aria-hidden="true">🧭</BottomGlyph>
           About
         </BottomTab>
-        <BottomTab to="/notifications">
+        <BottomTab key={`nt@${location.pathname}`} to="/notifications">
           <BottomGlyph aria-hidden="true">🔔</BottomGlyph>
           Alerts
         </BottomTab>
-        <BottomTab to={user ? '/me' : '/signin'}>
+        <BottomTab key={`me@${location.pathname}`} to={user ? '/me' : '/signin'}>
           <BottomGlyph aria-hidden="true">🐈</BottomGlyph>
           {user ? 'My posts' : 'Sign in'}
         </BottomTab>

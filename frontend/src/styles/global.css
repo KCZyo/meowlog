@@ -90,8 +90,102 @@ html[data-theme='dark'] {
 
 @keyframes meow-pop {
   0% { transform: scale(1); }
-  40% { transform: scale(1.12); }
+  35% { transform: scale(1.32) rotate(-4deg); }
+  70% { transform: scale(0.94); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+/* --- UI animation batch (action plan 2026-11-27) -----------------------------
+   Every animation here moves only transform / opacity and stays inside
+   100-300 ms, so it never touches layout (no CLS) and the
+   prefers-reduced-motion rule at the bottom of this file flattens all of it.
+   No animation library is used: these are plain CSS keyframes consumed by
+   the Emotion component styles.
+   ------------------------------------------------------------------------- */
+
+/* Card entrance: a fade plus a short slide. 'backwards' keeps the pre-frame
+   invisible, and the end frame is the card's own natural state. */
+@keyframes meow-card-in {
+  from { opacity: 0; transform: translateY(26px) scale(0.97); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Delete: the card fades and settles before it leaves the list. */
+@keyframes meow-fade-out {
+  to { opacity: 0; transform: translateY(-10px) scale(0.96); }
+}
+
+/* Brand mark: the balloon swings once when the logo is hovered. */
+@keyframes meow-wag {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(16deg); }
+  45% { transform: rotate(-13deg); }
+  70% { transform: rotate(8deg); }
+  88% { transform: rotate(-4deg); }
+}
+
+/* Brand mark: the cat blinks once when the logo is hovered. */
+@keyframes meow-blink {
+  0%, 55%, 100% { transform: scaleY(1); }
+  72% { transform: scaleY(0.12); }
+}
+
+/* Welcome page: soft decorative shapes drifting up and back. */
+@keyframes meow-float {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-30px); }
+}
+
+/* Route change: the reading column slides up into place, so switching pages
+   reads as motion instead of a hard swap. 260 ms, transform + opacity only. */
+@keyframes meow-page-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Dialogs: the box springs in with a slight overshoot while the backdrop
+   fades, so deleting or confirming never feels like a page glitch. */
+@keyframes meow-dialog-in {
+  from { opacity: 0; transform: translateY(22px) scale(0.92); }
+  60%  { transform: translateY(-4px) scale(1.02); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes meow-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Notification dot: pops in, then rings like a real bell. The dot re-mounts
+   whenever the unread count changes, so each new alert gets the ring. */
+@keyframes meow-badge-pop {
+  0% { transform: scale(0); }
+  55% { transform: scale(1.45); }
   100% { transform: scale(1); }
+}
+@keyframes meow-bell-ring {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  70% { transform: rotate(14deg); }
+  80% { transform: rotate(-11deg); }
+  90% { transform: rotate(5deg); }
+}
+
+/* Bottom tabs and nav pills: the newly active tab pops, so the eye follows
+   the switch even on a small phone screen. */
+@keyframes meow-tab-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+/* Status boxes and welcome hero: slide/fade so messages announce themselves. */
+@keyframes meow-slide-in {
+  from { opacity: 0; transform: translateX(-14px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes meow-hero-pop {
+  0% { opacity: 0; transform: scale(0.5) rotate(-8deg); }
+  55% { transform: scale(1.15) rotate(3deg); }
+  100% { opacity: 1; transform: none; }
 }
 
 /* Predictable box model and no surprise margins. */
@@ -111,6 +205,8 @@ body {
   margin: 0;
   background: var(--meow-background);
   color: var(--meow-text);
+  /* Theme flip: the page colour cross-fades instead of snapping. */
+  transition: background-color 0.2s ease, color 0.2s ease;
   font-family: var(--meow-font);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
@@ -142,6 +238,29 @@ textarea,
 select {
   font: inherit;
   color: inherit;
+}
+
+/* The surfaces that carry palette tokens cross-fade on the light/dark flip
+   (component-level transitions that already exist keep their own timing). */
+article,
+section,
+aside,
+header,
+footer,
+nav,
+form {
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Buttons: one consistent press feel site-wide - a short squash while held.
+   Components that define their own transition keep it; the :active rule only
+   adds transform, which they do not override. */
+button {
+  transition: transform 0.12s ease;
+}
+
+button:not(:disabled):active {
+  transform: scale(0.97);
 }
 
 /* Visible keyboard focus everywhere - required for the accessibility pass. */

@@ -16,6 +16,9 @@ export default function PostList({ posts, user, onDeleted }) {
   const [marked, setMarked] = useState(null); // the post the visitor wants to delete
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The id whose card is playing its exit animation (delete: fade first, then
+  // the card leaves the list). Presentation only - the API call is not delayed.
+  const [fadingId, setFadingId] = useState(null);
 
   async function confirmDeletion() {
     if (!marked) {
@@ -25,8 +28,15 @@ export default function PostList({ posts, user, onDeleted }) {
     setError('');
     try {
       await deletePost(marked.id);
-      onDeleted(marked);
-      setMarked(null);
+      // Let the card fade out (0.18s, flattened for reduced-motion users by
+      // global.css) before it unmounts, so the removal reads as motion, not a
+      // page glitch.
+      setFadingId(marked.id);
+      window.setTimeout(() => {
+        setFadingId(null);
+        onDeleted(marked);
+        setMarked(null);
+      }, 200);
     } catch (problem) {
       setError(`The post could not be deleted: ${problem.message}`);
       setMarked(null);
@@ -39,8 +49,18 @@ export default function PostList({ posts, user, onDeleted }) {
     <>
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
 
-      {posts.map((post) => (
-        <PostCard key={post.id} post={post} user={user} onDelete={setMarked} />
+      {posts.map((post, index) => (
+        <PostCard
+          key={post.id}
+          post={post}
+          user={user}
+          onDelete={setMarked}
+          removing={post.id === fadingId}
+          // Cascade: the first few cards stagger 60 ms apart so a freshly
+          // loaded timeline unrolls instead of appearing all at once. Past
+          // the sixth card the delay stops - long lists stay snappy.
+          css={{ animationDelay: `${Math.min(index, 5) * 0.06}s` }}
+        />
       ))}
 
       <ConfirmDialog

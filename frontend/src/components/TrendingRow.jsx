@@ -55,8 +55,15 @@ const Chip = styled(Link)`
 
   &:hover {
     border-color: var(--meow-accent);
-    text-decoration: underline;
+    background: var(--meow-accent);
+    color: var(--meow-on-accent);
+    transform: translateY(-2px);
   }
+
+  transition: transform 0.14s ease, background-color 0.14s ease,
+    color 0.14s ease, border-color 0.14s ease;
+
+  &:active { transform: scale(0.93); }
 `;
 
 export default function TrendingRow() {

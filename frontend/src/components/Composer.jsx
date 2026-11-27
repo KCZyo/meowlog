@@ -18,6 +18,18 @@ const Panel = styled.section`
   border-radius: var(--meow-radius);
   padding: 16px;
   margin: 0 0 var(--meow-gap);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease,
+    transform 0.2s ease;
+
+  /* Focus expansion: while the visitor is writing, the panel lifts off the
+     page. Only transform/opacity-level cues move (a 2px rise + shadow) -
+     the box keeps its size, so nothing below jumps (layout stability is a
+     Lighthouse metric we keep at 100). */
+  &:focus-within {
+    border-color: var(--meow-accent);
+    box-shadow: 0 10px 26px var(--meow-shadow);
+    transform: translateY(-2px);
+  }
 `;
 
 export default function Composer({ onCreated, assistAvailable = false }) {

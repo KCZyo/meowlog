@@ -14,6 +14,9 @@ const Box = styled.div`
   border: 2px solid var(--meow-line);
   background: var(--meow-surface);
 
+  /* Errors and notices arrive with a short slide so they catch the eye. */
+  animation: meow-slide-in 0.22s ease-out;
+
   &.empty {
     border-style: dashed;
     color: var(--meow-muted);

@@ -23,13 +23,19 @@ const Card = styled.article`
   border-radius: var(--meow-radius);
   padding: 14px 16px;
   margin: 0 0 12px;
-  transition: box-shadow 0.15s ease, transform 0.15s ease;
+  transition: box-shadow 0.18s ease, transform 0.18s ease,
+    background-color 0.2s ease, border-color 0.2s ease;
+  /* Entrance: the card fades and slides up when it mounts (new post, or the
+     next page of older posts). PostList staggers the delay a few cards at a
+     time so a fresh timeline unrolls top-to-bottom. Reduced-motion users
+     skip all of it via the global rule in global.css. */
+  animation: meow-card-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 
-  /* A whisper of lift on hover - micro-interaction, not motion for its own
-     sake; the global reduced-motion rule flattens it for users who opt out. */
+  /* A clear lift on hover - enough to read on screen, small enough to stay
+     tasteful; the global reduced-motion rule flattens it for users who opt out. */
   &:hover {
-    box-shadow: 0 4px 14px var(--meow-shadow);
-    transform: translateY(-1px);
+    box-shadow: 0 8px 22px var(--meow-shadow);
+    transform: translateY(-3px);
   }
 `;
 
@@ -104,8 +110,15 @@ const TagLink = styled(Link)`
 
   &:hover {
     border-color: var(--meow-accent);
-    text-decoration: underline;
+    background: var(--meow-accent);
+    color: var(--meow-on-accent);
+    text-decoration: none;
   }
+
+  transition: transform 0.14s ease, background-color 0.14s ease,
+    color 0.14s ease, border-color 0.14s ease;
+
+  &:active { transform: scale(0.93); }
 `;
 
 const HiddenBadge = styled.p`
@@ -155,9 +168,11 @@ const LikeButton = styled.button`
   border-color: var(--meow-accent);
   font-variant-numeric: tabular-nums;
 
-  /* Optimistic feedback made visible: the button pops the instant it flips to
-     liked. Reduced-motion users get the flattened animation from global.css. */
-  ${(props) => (props.$liked ? 'animation: meow-pop 0.3s ease;' : '')}
+  /* Optimistic feedback made visible: the button pops the instant the reader
+     presses it - and only then, never when an already-liked card just loads.
+     The slight overshoot easing reads as a bounce, not a flash. Reduced-motion
+     users get the flattened animation from global.css. */
+  ${(props) => (props.$pop ? 'animation: meow-pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);' : '')}
 
   &:hover {
     background: var(--meow-accent);
@@ -213,7 +228,7 @@ export function formatDateTime(value) {
   }).format(date);
 }
 
-export default function PostCard({ post, user, onDelete }) {
+export default function PostCard({ post, user, onDelete, removing = false }) {
   const isOwn = Boolean(user && user.username === post.username);
   const wasEdited = post.updatedAt && post.updatedAt !== post.createdAt;
   const isHidden = post.status === 'hidden';
@@ -224,6 +239,9 @@ export default function PostCard({ post, user, onDelete }) {
   const [liked, setLiked] = useState(Boolean(post.likedByMe));
   const [likeBusy, setLikeBusy] = useState(false);
   const [likeError, setLikeError] = useState('');
+  // The pop plays for the press, not for the state: a card that loads already
+  // liked stays still. The animation resets itself on animationend.
+  const [pop, setPop] = useState(false);
 
   // Optimistic UI: the button flips the instant it is pressed instead of waiting
   // for the round trip. The server's answer then confirms (it always carries the
@@ -236,6 +254,7 @@ export default function PostCard({ post, user, onDelete }) {
     const wasCount = likes;
     setLikeBusy(true);
     setLikeError('');
+    if (!wasLiked) setPop(true);
     setLiked(!wasLiked);
     setLikes(wasCount + (wasLiked ? -1 : 1));
     try {
@@ -254,7 +273,11 @@ export default function PostCard({ post, user, onDelete }) {
   return (
     <Card
       aria-label={`Post by ${post.username}`}
-      css={isHidden ? { borderLeftColor: 'var(--meow-error)' } : undefined}
+      css={[
+        isHidden && { borderLeftColor: 'var(--meow-error)' },
+        // The parent asked for this card to leave: fade first, unmount after.
+        removing && { animation: 'meow-fade-out 0.24s ease forwards', pointerEvents: 'none' },
+      ]}
     >
       <Head>
         <AuthorLine>
@@ -296,6 +319,8 @@ export default function PostCard({ post, user, onDelete }) {
           <LikeButton
             type="button"
             $liked={liked}
+            $pop={pop}
+            onAnimationEnd={() => setPop(false)}
             onClick={toggleLike}
             disabled={likeBusy}
             aria-pressed={liked}

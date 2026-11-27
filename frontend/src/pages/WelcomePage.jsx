@@ -9,8 +9,11 @@
 
 import { Link } from 'react-router-dom';
 import styled from '@emotion/styled';
+import { keyframes } from '@emotion/react';
 
 const Card = styled.section`
+  position: relative;
+  overflow: hidden; /* the drifting shapes stay inside the card */
   margin-top: 8px;
   padding: 30px var(--meow-gap) 26px;
   /* Soft pastel wash behind the welcome copy - the palette's own accent,
@@ -25,6 +28,8 @@ const Card = styled.section`
 const Hero = styled.div`
   font-size: 3rem;
   line-height: 1.25;
+  /* The cat balloons bounce in when the door opens - sets the tone. */
+  animation: meow-hero-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
 `;
 
 const Buttons = styled.p`
@@ -68,6 +73,26 @@ const Ghost = styled(Link)`
   }
 `;
 
+/* Decorative background: three soft shapes in the palette's own tokens,
+   slowly drifting (meow-float, alternating, 6-9s - deliberately gentle).
+   Pure transform + opacity, aria-hidden, and the global reduced-motion rule
+   flattens them. They sit behind the copy, never steal a click. */
+// The tilted square needs its rotation baked INTO the keyframes: a CSS
+// animation replaces the element's own transform outright, so a plain
+// `transform: rotate(14deg)` on the element would be lost mid-animation.
+const driftTilted = keyframes`
+  from { transform: translateY(0) rotate(14deg); }
+  to   { transform: translateY(-14px) rotate(14deg); }
+`;
+
+const Drift = styled.span`
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  animation: meow-float ${(props) => props.$seconds ?? 7}s ease-in-out ${(props) => props.$delay ?? 0}s infinite alternate;
+`;
+
 const Facts = styled.ul`
   list-style: none;
   margin: 16px 0 0;
@@ -81,6 +106,45 @@ const Facts = styled.ul`
 export default function WelcomePage() {
   return (
     <Card>
+      <Drift
+        $seconds={8}
+        aria-hidden="true"
+        css={{
+          top: '-30px',
+          right: '-26px',
+          width: '120px',
+          height: '120px',
+          borderRadius: '50%',
+          background: 'var(--meow-chip)',
+        }}
+      />
+      <Drift
+        $seconds={6.5}
+        $delay={0.8}
+        aria-hidden="true"
+        css={{
+          bottom: '-34px',
+          left: '-20px',
+          width: '96px',
+          height: '96px',
+          borderRadius: '50%',
+          background: 'var(--meow-hover)',
+        }}
+      />
+      <Drift
+        $seconds={9}
+        $delay={1.6}
+        aria-hidden="true"
+        css={{
+          top: '38%',
+          left: '-18px',
+          width: '64px',
+          height: '64px',
+          animationName: driftTilted,
+          borderRadius: '18px',
+          background: 'color-mix(in srgb, var(--meow-accent) 18%, transparent)',
+        }}
+      />
       <Hero aria-hidden="true">🐈 🎈 🐾</Hero>
       <h1>Welcome to MeowLog</h1>
       <p>

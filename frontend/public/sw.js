@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v26'; // v26: Mochi's Corner (/cats) removed by request - caches and precache entry dropped; v21: editor testid + Vitest suite
+const VERSION = 'meowlog-v28'; // v26: Mochi's Corner (/cats) removed by request - caches and precache entry dropped; v21: editor testid + Vitest suite
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
