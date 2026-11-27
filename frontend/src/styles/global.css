@@ -44,6 +44,13 @@
   --meow-bar-bg: rgba(93, 64, 55, 0.88);
   --meow-skeleton: #efe6d6; /* shimmer placeholder fill while a list loads */
   --meow-skeleton-hi: #f8f2e6; /* the moving highlight of the shimmer */
+
+  /* --- Mochi the cat (redrawn to the sticker-sheet reference) --- */
+  --meow-cat-fur: #dca05a;        /* flat ginger fill */
+  --meow-cat-fur-deep: #b97b3e;   /* tabby stripes, one step darker */
+  --meow-cat-ink: #3b3b42;        /* outlines - charcoal, never pure black */
+  --meow-cat-white: #ffffff;      /* chest, muzzle, paws */
+  --meow-cat-pink: #e0705f;       /* inner ear, tongue, the heart */
 }
 
 /* ---------------------------------------------------------------------------
@@ -88,35 +95,49 @@ html[data-theme='dark'] {
   100% { background-position: -200% 0; }
 }
 
-/* Mochi's Corner (route /cats): the idle cat's parts. Which animation runs is
-   chosen by data-pose on the wrapper, so one SVG covers every act. The global
-   prefers-reduced-motion rule at the bottom of this file still flattens all of
-   it; the page itself also stops the wander engine for those users. */
-.yardcat .yc-tail { transform-origin: 20px 74px; animation: meow-tail-sway 3.2s ease-in-out infinite; }
-.yardcat .yc-tongue, .yardcat .yc-zzz { opacity: 0; }
+/* Mochi's Corner (route /cats): the redrawn sticker-style cat. Every pose is its
+   own complete silhouette (matching the reference sheet); the animations below are
+   only the small continuous accents on top - tail sway, breathing, trot, floating
+   punctuation. data-pose on the wrapper picks them. The global prefers-reduced-motion
+   rule at the bottom of this file still flattens all of it. */
+.yardcat .yc-tail { animation: meow-tail-sway 3.2s ease-in-out infinite; }
+/* sway around each silhouette's own tail root (viewBox units) */
+.yardcat--walk-left .yc-tail, .yardcat--walk-right .yc-tail { transform-origin: 46px 78px; }
+.yardcat--sit .yc-tail, .yardcat--alert .yc-tail { transform-origin: 112px 116px; }
+.yardcat--groom .yc-tail { transform-origin: 112px 116px; }
+.yardcat--stretch .yc-tail { transform-origin: 30px 66px; }
+.yardcat .yc-tongue, .yardcat .yc-zzz, .yardcat .yc-heart, .yardcat .yc-query, .yardcat .yc-dashes { opacity: 0; }
 
 .yardcat--walk-left .yc-legs-front, .yardcat--walk-right .yc-legs-front,
 .yardcat--walk-left .yc-legs-back, .yardcat--walk-right .yc-legs-back {
   animation: meow-trot 0.5s ease-in-out infinite alternate;
 }
 .yardcat--walk-left .yc-legs-back, .yardcat--walk-right .yc-legs-back { animation-delay: 0.25s; }
+.yardcat--walk-left .yc-query, .yardcat--walk-right .yc-query { opacity: 1; animation: meow-query-bob 1.6s ease-in-out infinite; }
 
-.yardcat--nap .yc-body { animation: meow-breathe 3s ease-in-out infinite; }
+.yardcat--nap .yc-body { animation: meow-breathe 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 .yardcat--nap .yc-tail { animation: none; }
 .yardcat--nap .yc-zzz { opacity: 1; animation: meow-zzz-float 2.6s ease-in-out infinite; }
 
-.yardcat--groom .yc-head { animation: meow-lick-nod 0.9s ease-in-out infinite; }
+.yardcat--groom .yc-head { animation: meow-lick-nod 0.9s ease-in-out infinite; transform-box: fill-box; transform-origin: 30% 20%; }
 .yardcat--groom .yc-tongue { opacity: 1; animation: meow-tongue-flick 0.9s ease-in-out infinite; }
 
-.yardcat--stretch .yc-body { animation: meow-catastrophe 1.4s ease-in-out infinite; }
+.yardcat--stretch .yc-body { animation: meow-catastrophe 1.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 30% 100%; }
+.yardcat--stretch .yc-dashes { opacity: 1; }
+
+.yardcat--alert .yc-heart { opacity: 1; animation: meow-heart-pop 1.1s ease-in-out infinite; }
+.yardcat--alert .yc-head { animation: meow-head-lift 0.5s ease-out both; }
 
 @keyframes meow-tail-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(7deg); } }
-@keyframes meow-trot { 0% { transform: translateY(0); } 100% { transform: translateY(-5px); } }
-@keyframes meow-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.05); } }
+@keyframes meow-trot { 0% { transform: translateY(0); } 100% { transform: translateY(-4px); } }
+@keyframes meow-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.04); } }
 @keyframes meow-zzz-float { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-6px); opacity: 1; } }
-@keyframes meow-lick-nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg) translateY(3px); } }
+@keyframes meow-lick-nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(3deg) translateY(2px); } }
 @keyframes meow-tongue-flick { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
-@keyframes meow-catastrophe { 0%, 100% { transform: scaleX(1) scaleY(1); } 45% { transform: scaleX(1.14) scaleY(0.88); } }
+@keyframes meow-catastrophe { 0%, 100% { transform: scaleX(1) scaleY(1); } 45% { transform: scaleX(1.07) scaleY(0.95); } }
+@keyframes meow-head-lift { 0% { transform: translateY(0); } 100% { transform: translateY(-2px); } }
+@keyframes meow-heart-pop { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.12); } }
+@keyframes meow-query-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes meow-bubble-pop {
   0% { transform: translateX(-50%) scale(0.6); opacity: 0; }
   100% { transform: translateX(-50%) scale(1); opacity: 1; }
