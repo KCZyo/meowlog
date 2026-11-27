@@ -74,15 +74,17 @@ const Ghost = styled(Link)`
 `;
 
 /* Decorative background: three soft shapes in the palette's own tokens,
-   slowly drifting (meow-float, alternating, 6-9s - deliberately gentle).
+   slowly drifting (meow-float, alternating, 14-20s - deliberately dreamy:
+   the owner asked for slower, longer travel, so the shapes now take ~30s
+   for a full there-and-back and cross 42px each way).
    Pure transform + opacity, aria-hidden, and the global reduced-motion rule
    flattens them. They sit behind the copy, never steal a click. */
 // The tilted square needs its rotation baked INTO the keyframes: a CSS
 // animation replaces the element's own transform outright, so a plain
 // `transform: rotate(14deg)` on the element would be lost mid-animation.
 const driftTilted = keyframes`
-  from { transform: translateY(0) rotate(14deg); }
-  to   { transform: translateY(-14px) rotate(14deg); }
+  from { transform: translateY(6px) rotate(14deg); }
+  to   { transform: translateY(-36px) rotate(14deg); }
 `;
 
 const Drift = styled.span`
@@ -107,7 +109,7 @@ export default function WelcomePage() {
   return (
     <Card>
       <Drift
-        $seconds={8}
+        $seconds={17}
         aria-hidden="true"
         css={{
           top: '-30px',
@@ -119,8 +121,8 @@ export default function WelcomePage() {
         }}
       />
       <Drift
-        $seconds={6.5}
-        $delay={0.8}
+        $seconds={14}
+        $delay={1.2}
         aria-hidden="true"
         css={{
           bottom: '-34px',
@@ -132,8 +134,8 @@ export default function WelcomePage() {
         }}
       />
       <Drift
-        $seconds={9}
-        $delay={1.6}
+        $seconds={20}
+        $delay={2.4}
         aria-hidden="true"
         css={{
           top: '38%',

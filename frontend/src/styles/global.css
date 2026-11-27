@@ -132,8 +132,10 @@ html[data-theme='dark'] {
 
 /* Welcome page: soft decorative shapes drifting up and back. */
 @keyframes meow-float {
-  from { transform: translateY(0); }
-  to   { transform: translateY(-30px); }
+  /* Wide, slow drift for the welcome scene (14-20s per half cycle). The band
+     starts below the resting line so the full travel is 42px. */
+  from { transform: translateY(6px); }
+  to   { transform: translateY(-36px); }
 }
 
 /* Route change: the reading column slides up into place, so switching pages
