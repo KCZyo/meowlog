@@ -500,7 +500,6 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
   const pageLinks = [
     { to: '/timeline', end: true, label: 'Timeline' },
     { to: '/about', end: false, label: 'About' },
-    { to: '/cats', end: false, label: 'Cats' },
     // The accessible name must match the visible text (Lighthouse
     // label-content-name-mismatch) - so the link is simply 'Admin'.
     ...(user?.role === 'admin' ? [{ to: '/admin', end: false, label: 'Admin' }] : []),
@@ -650,10 +649,6 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
         <BottomTab to="/about">
           <BottomGlyph aria-hidden="true">🧭</BottomGlyph>
           About
-        </BottomTab>
-        <BottomTab to="/cats">
-          <BottomGlyph aria-hidden="true">🐱</BottomGlyph>
-          Cats
         </BottomTab>
         <BottomTab to="/notifications">
           <BottomGlyph aria-hidden="true">🔔</BottomGlyph>

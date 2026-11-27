@@ -13,13 +13,12 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v25'; // v25: sticker-sheet redraw of Mochi (per-pose POSE_ART silhouettes + hand-wobble filter); v24: /cats precached: 2026 UI batch; v21: editor testid + Vitest suite (issue #16)
+const VERSION = 'meowlog-v26'; // v26: Mochi's Corner (/cats) removed by request - caches and precache entry dropped; v21: editor testid + Vitest suite
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
 const PRECACHE_URLS = [
   '/',
-  '/cats', // the corner needs no login and no API - worth shipping to the shell
   '/offline.html',
   '/manifest.webmanifest',
   '/pwa-icons/icon-192.png',
