@@ -40,6 +40,9 @@ function handle_session(): array
         ],
         'csrfToken' => csrf_token(),
         'assistAvailable' => $assistAvailable,
+        // One indexed COUNT behind the login check: the nav bell never has to
+        // poll a second endpoint just to know whether to light up.
+        'unreadNotifications' => unread_notification_count($userId),
     ];
 }
 

@@ -15,6 +15,7 @@ import Composer from '../components/Composer.jsx';
 import PostList from '../components/PostList.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
 import { getPosts, runAssist } from '../api.js';
+import TrendingRow from '../components/TrendingRow.jsx';
 
 // Search row: same surface + line language as the post cards, full column width.
 const SearchRow = styled.form`
@@ -103,6 +104,25 @@ const MoreButton = styled.button`
   &:disabled { opacity: 0.6; cursor: default; }
 `;
 
+const ScopeRow = styled.div`
+  display: flex;
+  gap: 8px;
+  margin: 0 0 var(--meow-gap);
+`;
+
+const ScopeTab = styled.button`
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 2px solid var(--meow-line);
+  background: ${(props) => (props.$active ? 'var(--meow-accent)' : 'var(--meow-surface)')};
+  color: ${(props) => (props.$active ? 'var(--meow-on-accent)' : 'var(--meow-text)')};
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover { border-color: var(--meow-accent); }
+`;
+
 export default function TimelinePage({ user, assistAvailable = false }) {
   // null means "not loaded yet", an array means "loaded", and an error string means the
   // last attempt failed.
@@ -117,6 +137,10 @@ export default function TimelinePage({ user, assistAvailable = false }) {
   const [typedQuery, setTypedQuery] = useState('');
   const [query, setQuery] = useState('');
 
+  // Timeline scope: 'all' is the public feed, 'following' the personal one
+  // (signed-in only - the tab only renders when there is a session).
+  const [scope, setScope] = useState('all');
+
   // Cursor pagination: hasOlder comes from the API; loadingMore guards the button.
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -126,7 +150,7 @@ export default function TimelinePage({ user, assistAvailable = false }) {
     setPosts(null);
     setError('');
     setHasOlder(false);
-    getPosts(query ? { q: query } : {})
+    getPosts(query ? { q: query } : scope === 'following' ? { scope: 'following' } : {})
       .then((page) => {
         if (pageStillOpen) {
           setPosts(page.posts);
@@ -141,7 +165,7 @@ export default function TimelinePage({ user, assistAvailable = false }) {
     return () => {
       pageStillOpen = false;
     };
-  }, [attempt, query]);
+  }, [attempt, query, scope]);
 
   function postCreated(post) {
     setPosts((current) => [post, ...(current ?? [])]);
@@ -154,7 +178,7 @@ export default function TimelinePage({ user, assistAvailable = false }) {
     setLoadingMore(true);
     setError('');
     const oldest = posts[posts.length - 1];
-    getPosts({ before: oldest.createdAt, beforeId: oldest.id })
+    getPosts({ before: oldest.createdAt, beforeId: oldest.id, ...(scope === 'following' ? { scope: 'following' } : {}) })
       .then((page) => {
         setPosts((current) => [...(current ?? []), ...page.posts]);
         setHasOlder(page.hasOlder);
@@ -179,6 +203,24 @@ export default function TimelinePage({ user, assistAvailable = false }) {
     <section>
       <h1>Timeline</h1>
       <p>Everyone shares one timeline. A post is at most 280 characters, emoji included.</p>
+
+      {user && (
+        <ScopeRow role="group" aria-label="Which timeline to read">
+          <ScopeTab type="button" $active={scope === 'all'} aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+            All
+          </ScopeTab>
+          <ScopeTab
+            type="button"
+            $active={scope === 'following'}
+            aria-pressed={scope === 'following'}
+            onClick={() => setScope('following')}
+          >
+            Following
+          </ScopeTab>
+        </ScopeRow>
+      )}
+
+      <TrendingRow />
 
       {user ? (
         <Composer onCreated={postCreated} assistAvailable={assistAvailable} />
@@ -236,7 +278,11 @@ export default function TimelinePage({ user, assistAvailable = false }) {
 
       {!error && posts !== null && posts.length === 0 && (
         <StatusMessage variant="empty">
-          {query ? <>Nothing on the timeline matches “{query}”.</> : 'No posts on the timeline yet. Be the first one.'}
+          {query
+            ? <>Nothing on the timeline matches “{query}”.</>
+            : scope === 'following'
+              ? 'Your Following timeline is empty. Follow accounts from their profile page and their posts land here.'
+              : 'No posts on the timeline yet. Be the first one.'}
         </StatusMessage>
       )}
 

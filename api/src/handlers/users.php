@@ -41,8 +41,27 @@ function handle_user_get(string $username): array
     $statement->bindValue(':limit', USER_POST_LIMIT, PDO::PARAM_INT);
     $statement->execute();
 
+    // Follow facts ride along with the profile answer (one request per profile
+    // visit): the counts are public, and "following" only ever describes the
+    // signed-in viewer's own edge - an anonymous profile simply says false.
+    $targetId = (int) $user['id'];
+    $followers = db()->prepare('SELECT COUNT(1) AS n FROM follows WHERE followee_id = :id');
+    $followers->execute([':id' => $targetId]);
+    $following = db()->prepare('SELECT COUNT(1) AS n FROM follows WHERE follower_id = :id');
+    $following->execute([':id' => $targetId]);
+
+    $viewerFollows = false;
+    if ($userId !== null && $userId !== $targetId) {
+        $edge = db()->prepare('SELECT 1 FROM follows WHERE follower_id = :viewer AND followee_id = :target LIMIT 1');
+        $edge->execute([':viewer' => $userId, ':target' => $targetId]);
+        $viewerFollows = $edge->fetch() !== false;
+    }
+
     return [
         'username' => $user['username'],
+        'followers' => (int) ($followers->fetch()['n'] ?? 0),
+        'following' => (int) ($following->fetch()['n'] ?? 0),
+        'followedByViewer' => $viewerFollows,
         'posts' => attach_comment_counts(attach_like_counts(post_rows($statement->fetchAll()))),
     ];
 }

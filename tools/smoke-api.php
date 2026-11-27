@@ -929,6 +929,128 @@ check('assist needs the CSRF token like every write', $status === 400, "status {
 db()->exec('DELETE FROM assist_attempts');
 
 // =========================================================================================
+// 8g. Social layer: trending tags, @mentions, the notifications bell, the follow
+// graph and the Following timeline. The authorisation story matters as much as the
+// features here: an inbox row is readable only by its recipient (the SELECT carries
+// user_id = session), follow writes need a session, and the follower/following lists
+// are public on purpose - a microblog's follower list is not a secret; the bell is.
+// $api is still the tester session from 8f; rival and moderator get their own jars.
+// =========================================================================================
+$rivalApi = new Api($base);
+$rivalApi->call('GET', 'session');
+[$status] = $rivalApi->call('POST', 'login', ['email' => $rival . '@example.com', 'password' => $password]);
+check('the social checks start with the rival signed in too', $status === 200, "status {$status}");
+
+// --- trending ---------------------------------------------------------------
+[$status, $body] = $anon->call('GET', 'trending');
+check('trending is public (anonymous GET allowed)', $status === 200 && isset($body['tags']), "status {$status}");
+
+[$status, $body] = $api->call('POST', 'posts', ['content' => 'Trend one #hotWeek #warmWeek']);
+$api->call('POST', 'posts', ['content' => 'Trend two #hotWeek']);
+$rivalApi->call('POST', 'posts', ['content' => 'Trend three #hotWeek #coldWeek']);
+
+[$status, $body] = $api->call('GET', 'trending');
+$counts = [];
+foreach ($body['tags'] ?? [] as $row) {
+    $counts[$row['tag']] = (int) $row['uses'];
+}
+check('trending counts one tag across posts from two accounts', ($counts['hotweek'] ?? 0) === 3, json_encode($counts));
+check('trending ranks by uses then name', ($counts['hotweek'] ?? 0) >= ($counts['warmweek'] ?? -1)
+    && ($counts['warmweek'] ?? 0) >= ($counts['coldweek'] ?? -1), json_encode($counts));
+
+[$status, $body] = $api->call('POST', 'posts', ['content' => 'This will be moderated #sotag']);
+$sotagId = (int) ($body['post']['id'] ?? 0);
+$mod = new Api($base);
+$mod->call('GET', 'session');
+[$status] = $mod->call('POST', 'login', ['email' => 'moderator@meowlog.example', 'password' => 'MeowLog2026!']);
+[$status] = $mod->call('PUT', 'admin/posts/' . $sotagId . '/status', ['status' => 'hidden']);
+[$status, $body] = $api->call('GET', 'trending');
+check('a hidden post drops out of trending', $status === 200
+    && !in_array('sotag', array_column($body['tags'] ?? [], 'tag'), true), json_encode(array_column($body['tags'] ?? [], 'tag')));
+
+// --- mentions + notifications -----------------------------------------------
+[$status] = $api->call('POST', 'posts', ['content' => 'ping @' . $rival]);
+check('text mentioning the rival is accepted', $status === 200, "status {$status}");
+[$status, $body] = $rivalApi->call('GET', 'session');
+check('the mentioned account sees an unread bell', (int) ($body['unreadNotifications'] ?? 0) >= 1, json_encode($body['unreadNotifications'] ?? null));
+
+[$status, $body] = $rivalApi->call('GET', 'notifications');
+$inbox = $body['notifications'] ?? [];
+check('the inbox row is the mention', count(array_filter($inbox, static fn (array $n): bool => ($n['kind'] ?? '') === 'mention' && ($n['actor'] ?? '') === $tester)) >= 1, json_encode($inbox));
+
+[$status, $body] = $rivalApi->call('GET', 'notifications');
+check('delivering the page clears the bell (second GET is empty)', $status === 200 && ($body['notifications'] ?? []) === [], json_encode($body['notifications'] ?? null));
+[$status, $body] = $rivalApi->call('GET', 'session');
+check('the session count agrees the bell is quiet', (int) ($body['unreadNotifications'] ?? 0) === 0, json_encode($body['unreadNotifications'] ?? null));
+
+[$status] = $anon->call('GET', 'notifications');
+check('an anonymous visitor cannot read any inbox (401)', $status === 401, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'posts', ['content' => 'self ping @' . $tester]);
+$pingId = (int) ($body['post']['id'] ?? 0);
+[$status, $body] = $api->call('GET', 'session');
+check('mentioning yourself queues no notification', (int) ($body['unreadNotifications'] ?? 0) === 0, json_encode($body['unreadNotifications'] ?? null));
+
+// Re-mentioning the same person on the same post after an edit must NOT stack a
+// second bell: the notification INSERT only fires when the pair is genuinely new.
+[$status, $body] = $rivalApi->call('POST', 'posts', ['content' => 'edits coming @' . $tester]);
+$editPingId = (int) ($body['post']['id'] ?? 0);
+$rivalApi->call('PUT', 'posts/' . $editPingId, ['content' => 'again @' . $tester]);
+$rivalApi->call('PUT', 'posts/' . $editPingId, ['content' => 'and again @' . $tester]);
+[$status, $body] = $api->call('GET', 'session');
+check('three mentions by one account on one post = one bell row', (int) ($body['unreadNotifications'] ?? 0) === 1, json_encode($body['unreadNotifications'] ?? null));
+
+// An edit that drops the mention removes the derived row (content is the truth).
+$rivalApi->call('PUT', 'posts/' . $editPingId, ['content' => 'mention removed']);
+$mentionRows = db()->prepare('SELECT COUNT(1) AS n FROM post_mentions WHERE post_id = :p');
+$mentionRows->execute([':p' => $editPingId]);
+check('an edit that removes the @ removes the mention row', (int) ($mentionRows->fetch()['n'] ?? -1) === 0);
+
+// --- follow graph + Following timeline ---------------------------------------
+[$status] = $anon->call('POST', 'users/' . $rival . '/follow');
+check('an anonymous visitor cannot follow (401)', $status === 401, "status {$status}");
+[$status] = $api->call('POST', 'users/' . $tester . '/follow');
+check('following yourself is refused (400)', $status === 400, "status {$status}");
+[$status] = $api->call('POST', 'users/nobodyexistshere/follow');
+check('following a stranger gives 404', $status === 404, "status {$status}");
+
+[$status, $body] = $api->call('POST', 'users/' . $rival . '/follow');
+check('the tester follows the rival', $status === 200 && ($body['following'] ?? false) === true, "status {$status}");
+[$status, $body] = $api->call('POST', 'users/' . $rival . '/follow');
+check('a second follow is harmless (idempotent 200)', $status === 200 && ($body['following'] ?? false) === true, "status {$status}");
+[$status, $body] = $rivalApi->call('GET', 'session');
+check('the followed account sees a follow bell', (int) ($body['unreadNotifications'] ?? 0) >= 1, json_encode($body['unreadNotifications'] ?? null));
+
+[$status, $body] = $api->call('GET', 'users/' . $rival . '/followers');
+check('the followers list is public and names the tester', $status === 200 && in_array($tester, $body['followers'] ?? [], true), json_encode($body['followers'] ?? null));
+[$status, $body] = $api->call('GET', 'users/' . $tester . '/following');
+check('the following list answers the right direction', $status === 200 && in_array($rival, $body['following'] ?? [], true), json_encode($body['following'] ?? null));
+[$status, $body] = $api->call('GET', 'users/' . $rival . '/following');
+check('an account that follows nobody has an honest empty list', $status === 200 && ($body['following'] ?? []) === [], json_encode($body['following'] ?? null));
+
+[$status, $body] = $api->call('GET', 'posts&scope=following');
+$fedUsernames = array_unique(array_column($body['posts'] ?? [], 'username'));
+check('the Following timeline only carries followed accounts', $status === 200 && $fedUsernames === [$rival], json_encode($fedUsernames));
+check('the Following answer names its scope', ($body['scope'] ?? '') === 'following');
+[$status] = $anon->call('GET', 'posts&scope=following');
+check('an anonymous visitor cannot open a personal timeline (401)', $status === 401, "status {$status}");
+
+[$status, $body] = $api->call('GET', 'posts');
+$publicUsernames = array_unique(array_column($body['posts'] ?? [], 'username'));
+check('the public timeline still shows everybody', count($publicUsernames) >= 2, json_encode($publicUsernames));
+
+[$status, $body] = $api->call('DELETE', 'users/' . $rival . '/follow');
+check('unfollowing answers ok either way', $status === 200 && ($body['following'] ?? true) === false, "status {$status}");
+[$status, $body] = $api->call('GET', 'posts&scope=following');
+check('after unfollowing, the personal timeline is honest-empty', $status === 200 && ($body['posts'] ?? []) === [], json_encode($body['posts'] ?? null));
+
+// Tidy the social posts away now (section 10 only removes $postId; accounts go at
+// the end, but leaving these live would leave unread bells on accounts the seed
+// counts care about).
+$api->call('DELETE', 'posts/' . $sotagId);
+
+// =========================================================================================
+// =========================================================================================
 // 9. Text that looks like an attack is stored as text and nothing else.
 // =========================================================================================
 $nasty = '<script>alert(1)</script> Robert"); DROP TABLE posts; --';

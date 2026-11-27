@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from '@emotion/styled';
 import { likePost, unlikePost } from '../api.js';
+import MentionText from './MentionText.jsx';
 
 const Card = styled.article`
   background: var(--meow-surface);
@@ -228,7 +229,7 @@ export default function PostCard({ post, user, onDelete }) {
 
       {isHidden && <HiddenBadge role="status">Hidden by a moderator</HiddenBadge>}
 
-      <Body>{post.content}</Body>
+      <Body><MentionText text={post.content} /></Body>
 
       {(post.tags ?? []).length > 0 && (
         <TagRow aria-label="Hashtags on this post">

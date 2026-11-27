@@ -138,6 +138,44 @@ const IconButton = styled.button`
   }
 `;
 
+// The bell beside the account controls: a link, not a menu - one destination.
+// The unread dot is content (a span), not a title attribute, so it is announced.
+const BellLink = styled(Link)`
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid var(--meow-on-primary-line);
+  background: transparent;
+  color: var(--meow-on-primary);
+
+  &:hover { background: var(--meow-on-primary-soft); }
+
+  &[aria-current='page'] {
+    background: var(--meow-accent);
+    border-color: var(--meow-accent);
+    color: var(--meow-on-accent);
+  }
+`;
+
+const UnreadDot = styled.span`
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--meow-error);
+  color: #fffdf7;
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+`;
+
 // The wide-window equivalent: the same person, plus text (Sign in / @username).
 const Pill = styled.button`
   display: flex;
@@ -323,6 +361,19 @@ function Sun() {
   );
 }
 
+/** A bell - the notifications handle (only rendered while signed in). */
+function Bell() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        d="M12 3.2a6 6 0 0 1 6 6c0 3.2.9 4.8 1.7 5.8.5.7 0 1.8-1 1.8H5.3c-1 0-1.5-1.1-1-1.8.8-1 1.7-2.6 1.7-5.8a6 6 0 0 1 6-6Z"
+        fill="currentColor"
+      />
+      <path d="M9.8 19.2a2.3 2.3 0 0 0 4.4 0Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 /** A small person - the account handle. */
 function Person() {
   return (
@@ -333,7 +384,7 @@ function Person() {
   );
 }
 
-export default function NavBar({ user, onSignedOut, theme = 'light', onToggleTheme }) {
+export default function NavBar({ user, onSignedOut, theme = 'light', onToggleTheme, unreadCount = 0 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const narrow = useIsNarrow();
@@ -419,6 +470,11 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
         <PanelHandle>Signed in as @{user.username}</PanelHandle>
       </li>
       <li>
+        <PanelTab to="/notifications" aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
+          Notifications{unreadCount > 0 ? ` · ${unreadCount} new` : ''}
+        </PanelTab>
+      </li>
+      <li>
         <PanelTab to="/me">My posts</PanelTab>
       </li>
       <li>
@@ -462,6 +518,15 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
           >
             {theme === 'dark' ? <Sun /> : <Moon />}
           </IconButton>
+        )}
+        {user && (
+          <BellLink
+            to="/notifications"
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+          >
+            <Bell />
+            {unreadCount > 0 && <UnreadDot aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</UnreadDot>}
+          </BellLink>
         )}
         {narrow ? (
           <>

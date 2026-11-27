@@ -29,6 +29,8 @@ import SettingsPage from './pages/SettingsPage.jsx';
 import VerifyEmailPage from './pages/VerifyEmailPage.jsx';
 import ForgotPasswordPage from './pages/ForgotPasswordPage.jsx';
 import TagPage from './pages/TagPage.jsx';
+import NotificationsPage from './pages/NotificationsPage.jsx';
+import FollowListPage from './pages/FollowListPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
@@ -94,6 +96,9 @@ export default function App() {
   // MeowAssist visibility: the session answer carries whether this deployment
   // has a model configured; the controls stay hidden until it says so.
   const [assistAvailable, setAssistAvailable] = useState(false);
+  // Unread bell count, carried from the session answer. Delivering the
+  // notifications page clears it here too, so the nav never shows a stale dot.
+  const [unreadCount, setUnreadCount] = useState(0);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   // (the word `theme` is Emotion's prop name - this state is the *name* of the
@@ -121,6 +126,7 @@ export default function App() {
       .then((session) => {
           setUser(session.user);
           setAssistAvailable(session.assistAvailable === true);
+          setUnreadCount((session.user && session.unreadNotifications) || 0);
         })
       .catch(() => setUser(null))
       .finally(() => setSessionLoaded(true));
@@ -144,7 +150,7 @@ export default function App() {
         <a className="visually-hidden" href="#main-content">
           Skip to main content
         </a>
-        <NavBar user={user} onSignedOut={() => setUser(null)} theme={themeName} onToggleTheme={toggleTheme} />
+        <NavBar user={user} onSignedOut={() => { setUser(null); setUnreadCount(0); }} theme={themeName} onToggleTheme={toggleTheme} unreadCount={unreadCount} />
         <Content>
           {!online && (
             <OfflineNotice role="status">
@@ -177,7 +183,21 @@ export default function App() {
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/about" element={<AboutPage />} />
               <Route path="/u/:username" element={<ProfilePage user={user} />} />
+              {/* The follow graph lists: two explicit static-suffix routes, so an
+                  unknown /u/alex/whatever still falls through to the 404 page. */}
+              <Route path="/u/:username/followers" element={<FollowListPage direction="followers" />} />
+              <Route path="/u/:username/following" element={<FollowListPage direction="following" />} />
               <Route path="/tag/:tag" element={<TagPage user={user} />} />
+              <Route
+                path="/notifications"
+                element={
+                  <NotificationsPage
+                    user={user}
+                    sessionLoaded={sessionLoaded}
+                    onDelivered={() => setUnreadCount(0)}
+                  />
+                }
+              />
               <Route path="/me" element={<MePage user={user} sessionLoaded={sessionLoaded} />} />
               <Route path="/p/:id" element={<PostPage user={user} />} />
               <Route path="/p/:id/edit" element={<EditPostPage user={user} />} />

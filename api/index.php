@@ -33,6 +33,14 @@
  *   POST   api/index.php?meowlog_route=posts/12/like      -> like
  *   DELETE api/index.php?meowlog_route=posts/12/like      -> unlike
  *
+ *   GET    api/index.php?meowlog_route=trending             -> hot tags of the week
+ *   GET    api/index.php?meowlog_route=notifications        -> the signed-in bell inbox
+ *   POST   api/index.php?meowlog_route=users/alex/follow    -> follow
+ *   DELETE api/index.php?meowlog_route=users/alex/follow    -> unfollow
+ *   GET    api/index.php?meowlog_route=users/alex/followers -> who follows alex
+ *   GET    api/index.php?meowlog_route=users/alex/following -> who alex follows
+ *   GET    api/index.php?meowlog_route=posts&scope=following-> the Following timeline
+ *
  * Nothing here prints HTML or error details: answers are JSON only.
  */
 
@@ -67,6 +75,7 @@ require __DIR__ . '/src/handlers/admin.php';
 require __DIR__ . '/src/handlers/engagement.php'; // likes + comments
 require __DIR__ . '/src/mailer.php';             // SMTPS client (password reset)
 require __DIR__ . '/src/handlers/assist.php';      // MeowAssist (optional AI feature, issue #20)
+require __DIR__ . '/src/handlers/social.php';     // trending, mentions, notifications, follows
 
 // JSON everywhere, and nothing about the API may be cached - not by the browser,
 // not by a proxy, not by the service worker.
@@ -139,6 +148,12 @@ function route_requires_login(string $method, array $segments): bool
     }
     if ($resource === 'assist' && $method === 'POST') {
         return true; // AI calls are per-account: signed-in only, rate-limited per account
+    }
+    if ($resource === 'notifications') {
+        return true; // the inbox is private to its recipient, even the GET is
+    }
+    if ($resource === 'users' && count($segments) >= 3 && $segments[2] === 'follow') {
+        return true; // follow/unfollow are writes (GET followers/following stay public)
     }
     return false;
 }
@@ -277,6 +292,19 @@ function dispatch(string $method, array $segments, array $body): array
             }
             return handle_user_get($argument);
 
+        case 'trending':
+            // The weekly hot-tags list. Public like the timeline: it only ever
+            // counts visible posts. No arguments, no cursor - it is five rows.
+            require_method($method, ['GET']);
+            return handle_trending();
+
+        case 'notifications':
+            // GET only: delivering the page IS marking it read. Deleting rows
+            // one by one was considered and cut - the bell already clears
+            // itself, and a delete route would need its own tests for no gain.
+            require_method($method, ['GET']);
+            return handle_notifications_list();
+
         default:
             throw new ApiException('Unknown API route.', 404);
     }
@@ -338,6 +366,26 @@ try {
             $commentId = require_numeric_id($segments[3]);
             require_method($method, ['DELETE']);
             json_response(handle_comment_delete($postId, $commentId));
+            return;
+        }
+        throw new ApiException('Unknown API route.', 404);
+    }
+
+    // User sub-resources: users/{name}/follow (POST/DELETE), users/{name}/followers
+    // and .../following (public GET). Same placement rule as the engagement block:
+    // they have three segments, dispatch would misread them.
+    if (count($segments) === 3 && $segments[0] === 'users') {
+        $sub = $segments[2];
+        if ($sub === 'follow') {
+            require_method($method, ['POST', 'DELETE']);
+            json_response($method === 'POST'
+                ? handle_follow_add($segments[1])
+                : handle_follow_remove($segments[1]));
+            return;
+        }
+        if ($sub === 'followers' || $sub === 'following') {
+            require_method($method, ['GET']);
+            json_response(handle_follow_graph($segments[1], $sub));
             return;
         }
         throw new ApiException('Unknown API route.', 404);

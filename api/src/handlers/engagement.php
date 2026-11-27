@@ -82,6 +82,14 @@ function handle_comment_create(int $postId, array $body): array
     $statement = db()->prepare('INSERT INTO post_comments (post_id, user_id, content) VALUES (:post_id, :user_id, :content)');
     $statement->execute([':post_id' => $postId, ':user_id' => $userId, ':content' => $content]);
 
+    // The bell: the post author learns about the reply, and @someone inside a
+    // comment pings exactly like a post mention does. notify() ignores the
+    // self-notify case, so replying to your own thread stays quiet.
+    notify((int) $post['user_id'], $userId, 'comment', $postId);
+    foreach (resolve_mentions($content, $userId) as $ping) {
+        notify($ping['user_id'], $userId, 'mention', $postId);
+    }
+
     return ['ok' => true, 'id' => (int) db()->lastInsertId()];
 }
 
@@ -108,6 +116,7 @@ function handle_comment_delete(int $postId, int $commentId): array
         // somebody else. One shared answer avoids confirming which.
         throw new ApiException('That comment is not yours to remove.', 403);
     }
+
     return ['ok' => true, 'id' => $commentId];
 }
 
@@ -122,11 +131,14 @@ function handle_comment_delete(int $postId, int $commentId): array
 function handle_like_add(int $postId): array
 {
     $userId = require_login();
-    find_viewable_post($postId);
+    $post = find_viewable_post($postId);
 
     try {
         db()->prepare('INSERT INTO post_likes (post_id, user_id) VALUES (:post_id, :user_id)')
             ->execute([':post_id' => $postId, ':user_id' => $userId]);
+        // Only a REAL insert pings the author: an unlike+re-like must not stack a
+        // second bell row (notify() also swallows liking your own post).
+        notify((int) $post['user_id'], $userId, 'like', $postId);
     } catch (PDOException $race) {
         if ($race->getCode() !== '23000') {
             throw $race;

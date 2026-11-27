@@ -122,10 +122,11 @@ export function resendCode(email) {
  * than that post (the cursor), which is how "Older posts" works; passing q runs
  * a search instead. hasOlder tells the page whether another cursor page exists.
  */
-export async function getPosts({ before = null, beforeId = null, q = null } = {}) {
+export async function getPosts({ before = null, beforeId = null, q = null, scope = null } = {}) {
   let route = 'posts';
   const params = [];
   if (q) params.push('q=' + encodeURIComponent(q));
+  if (scope) params.push('scope=' + encodeURIComponent(scope));
   if (before && beforeId) {
     params.push('before=' + encodeURIComponent(before));
     params.push('before_id=' + encodeURIComponent(String(beforeId)));
@@ -203,6 +204,33 @@ export function deletePost(id) {
 
 export function getUser(username) {
   return send(`users/${encodeURIComponent(username)}`);
+}
+
+// --- the social layer (trending, mentions bell, follow graph) -------------------------
+
+/** The weekly hot tags for the timeline row: [{tag, uses}], at most five. */
+export async function getTrending() {
+  const payload = await send('trending');
+  return payload.tags;
+}
+
+/** The signed-in inbox; delivering the page marks the rows read on the server. */
+export async function getNotifications() {
+  const payload = await send('notifications');
+  return payload.notifications;
+}
+
+export function followUser(username) {
+  return send(`users/${encodeURIComponent(username)}/follow`, { method: 'POST' });
+}
+
+export function unfollowUser(username) {
+  return send(`users/${encodeURIComponent(username)}/follow`, { method: 'DELETE' });
+}
+
+export async function getFollowGraph(username, direction) {
+  const payload = await send(`users/${encodeURIComponent(username)}/${direction}`);
+  return payload[direction];
 }
 
 /** MeowAssist (issue #20): returns {mode, subject, text}. Server enforces

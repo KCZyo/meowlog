@@ -135,7 +135,18 @@ function handle_posts_list(array $query = []): array
 
     [$cursorAt, $cursorId] = read_timeline_cursor($query);
 
-    $where = 'WHERE p.status = \'visible\'';
+    // scope=following is the personal timeline: the same visible-only rule and the
+    // same cursor, narrowed to accounts the reader follows. Signed-in only (the
+    // router guard); an author following nobody sees an honest empty page, and an
+    // author's own posts appear only if they follow themself - which is impossible,
+    // matching how X/Mastodon keep "For you" out of "Following".
+    $scope = strtolower(trim((string) ($query['scope'] ?? '')));
+    if ($scope === 'following') {
+        $viewer = require_login();
+        $where = 'WHERE p.status = \'visible\' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = :viewer AND f.followee_id = p.user_id)';
+    } else {
+        $where = 'WHERE p.status = \'visible\'';
+    }
     if ($cursorAt !== null) {
         // :cursor_at and :cursor_at_same are the same value in two placeholders:
         // with emulated prepares switched off, MariaDB refuses a named parameter
@@ -157,16 +168,23 @@ function handle_posts_list(array $query = []): array
         $statement->bindValue(':cursor_at_same', $cursorAt);
         $statement->bindValue(':cursor_id', $cursorId, PDO::PARAM_INT);
     }
+    if ($scope === 'following') {
+        $statement->bindValue(':viewer', $viewer, PDO::PARAM_INT);
+    }
     $statement->bindValue(':limit', TIMELINE_PAGE + 1, PDO::PARAM_INT);
     $statement->execute();
 
     $rows = $statement->fetchAll();
     $hasOlder = count($rows) > TIMELINE_PAGE;
 
-    return [
+    $out = [
         'posts' => attach_tags(attach_comment_counts(attach_like_counts(post_rows(array_slice($rows, 0, TIMELINE_PAGE))))),
         'hasOlder' => $hasOlder,
     ];
+    if ($scope === 'following') {
+        $out['scope'] = 'following';
+    }
+    return $out;
 }
 
 /**
@@ -267,6 +285,9 @@ function handle_posts_create(array $body): array
     // was mistaken for the post id, and the answer came back for the wrong post.
     $newPostId = (int) db()->lastInsertId();
     sync_post_tags($newPostId, $content);
+    // @mentions are derived from the same text as tags; the sync also queues the
+    // bell notifications for freshly resolved pairs (social.php).
+    sync_post_mentions($newPostId, $content, $userId);
 
     // Reading the row back keeps the answer identical to a timeline entry.
     return handle_post_get($newPostId);
@@ -290,6 +311,9 @@ function handle_post_update(int $postId, array $body): array
     $statement = db()->prepare('UPDATE posts SET content = :content WHERE id = :id AND user_id = :user_id');
     $statement->execute([':content' => $content, ':id' => $postId, ':user_id' => $ownerId]);
     sync_post_tags($postId, $content);
+    // Idempotent: re-mentioning the same person in an edit does not ping them twice
+    // (the ignore-insert in sync_post_mentions only notifies on a real insert).
+    sync_post_mentions($postId, $content, $ownerId);
 
     return handle_post_get($postId);
 }

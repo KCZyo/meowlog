@@ -14,6 +14,7 @@ import StatusMessage from './StatusMessage.jsx';
 import { getComments, addComment, deleteComment } from '../api.js';
 import { MAX_POST_LENGTH, countCodePoints } from '../constants.js';
 import { formatDateTime } from './PostCard.jsx';
+import MentionText from './MentionText.jsx';
 
 const Item = styled.article`
   background: var(--meow-background);
@@ -159,7 +160,7 @@ export default function CommentThread({ postId, user }) {
               )}
             </span>
           </Head>
-          <Body>{comment.content}</Body>
+          <Body><MentionText text={comment.content} /></Body>
         </Item>
       ))}
 
