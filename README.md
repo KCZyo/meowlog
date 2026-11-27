@@ -37,12 +37,12 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         194 checks against a running API
+  smoke-api.php         223 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
   ollama-spy.php        throwaway stand-in for Ollama (assist checks need no GPU)
   verify-pwa.mjs        54 checks against the built app in real Chrome
   ui-dock-check.py      13 checks driving the corner help desk in real Chrome
-  src/__tests__/        40 Vitest + Testing Library component tests (npm test)
+  src/__tests__/        48 Vitest + Testing Library component tests (npm test)
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
 (performance / accessibility / best practices / SEO) - raw report kept at
@@ -143,6 +143,8 @@ into the admin role, which is the point of the exercise.
 | `/me` | My posts (an anonymous visitor is sent to `/signin`) |
 | `/p/:id` | One post |
 | `/tag/:tag` | Every visible post carrying that hashtag, cursor-paged like the timeline |
+| `/notifications` | The bell's inbox: mention, like, comment and follow events (sign-in only; opening the page marks them read) |
+| `/u/:username/followers` and `/u/:username/following` | The follow graph of any account |
 | `/p/:id/edit` | Edit form (only the author; a visitor is invited to sign in, a signed-in non-author is told why not) |
 | `/settings` | Change password (an anonymous visitor is sent to `/signin`) |
 | `/admin` | Moderation panel - opens only for the moderator account |
@@ -183,6 +185,10 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | `users/:username` | GET | no | profile plus that account's visible posts, never an email or a hash |
 | `assist` | POST | yes | MeowAssist: shorten a draft or summarise the timeline (only when a model URL is configured; 5 calls per 15 minutes) |
 | `tags/:tag` | GET | no | one cursor page of visible posts carrying that hashtag (normalised lower-case) |
+| `trending` | GET | no | the most-used hashtags of the past seven days (visible posts only) |
+| `notifications` | GET | yes | the signed-in account's inbox; delivering a row marks it read. This GET is on the sign-in guard list - a private inbox is not public just because the verb is GET |
+| `users/:username/follow` | POST/DELETE | yes | follow / unfollow (one edge per pair, a UNIQUE key makes duplicates impossible) |
+| `users/:username/followers` and `/following` | GET | no | the account's follow graph, usernames only |
 | `admin/posts` | GET | admin | every post with author, status and timestamps, for moderation |
 | `admin/posts/:id/status` | PUT | admin | hide or restore; `updated_at` deliberately does **not** move |
 | `admin/posts/:id` | DELETE | admin | moderator-side delete |
@@ -240,8 +246,10 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**190 checks, 190 passed** (it also covers search, cursor
+**223 checks, 223 passed** (it also covers search, cursor
 pagination, the login throttle, likes, comments (including an author deleting their own),
+the social layer (trending tags, @mentions with the notification bell, the follow graph
+and the Following-only feed),
 the cascade cleanup, the whole password-reset flow, and the two code flows (signup
 confirmation and change-password). The suite runs against a throwaway SMTP server
 (`tools/smtp-spy.php`) from start to finish and reads the codes and links straight out of
@@ -350,14 +358,17 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
   delete their own), signup confirmation codes, change-password codes and password reset
   by e-mail DO exist (one like per account per post enforced by a UNIQUE key, comments
   share the 280-code-point rule and are capped at 20 per post, every code and reset token
-  is stored only as SHA-256 and is single-use); follow graphs, replies-to-replies and a
-  report queue are out of scope and written up in the report.
+  is stored only as SHA-256 and is single-use); so does the social layer - a follow graph
+  with a Following-only feed, @mentions, trending tags and a notification bell (a mention
+  notifies each resolved account once per post, deduplicated in the INSERT itself, and
+  editing a post diffs the mentions instead of re-pinging everyone). Replies-to-replies,
+  blocks and a report queue stay out of scope and are written up in the report.
 - Posts are plain text. React renders the content as a text child, so markup typed into a
   post stays harmless text - the API stores it exactly as it arrived.
 - One shared timeline. It is paginated with a cursor (five posts per page plus an
-  "Older posts" button) and searchable with `?q=` over post text. Posts can carry `#hashtags`: the server derives them from the text (lower-cased, max 10 per post, letters first) and each tag gets its own cursor-paged page at `/tag/:tag`. MeowAssist (optional, off by default) shortens a draft or summarises the newest 20 posts through a home-run Ollama model behind a free tunnel - `docs/meowassist-setup.md`. There is no feed
-  of your own and no follow graph - that gap versus real microblogs is written up
-  deliberately in the coursework report, not hidden.
+  "Older posts" button) and searchable with `?q=` over post text. Posts can carry `#hashtags`: the server derives them from the text (lower-cased, max 10 per post, letters first) and each tag gets its own cursor-paged page at `/tag/:tag`. MeowAssist (optional, off by default) shortens a draft or summarises the newest 20 posts through a home-run Ollama model behind a free tunnel - `docs/meowassist-setup.md`. A signed-in account
+  can follow others and switch the timeline to a Following-only feed; the trending panel
+  and the bell live in the navigation.
 - Moderation covers hide / restore / delete only. Banning accounts, a report queue and an
   audit log of moderation actions are natural next steps but were left out on purpose to
   keep the extension explainable.
