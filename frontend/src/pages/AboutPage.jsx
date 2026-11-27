@@ -12,7 +12,8 @@ export default function AboutPage() {
 
       <p>
         MeowLog is a small microblog: a timeline of short posts, a profile page for every account and a
-        single shared timeline. Everything is text - no uploads, no images, no likes.
+        single shared timeline. Everything is text - no uploads and no images. Posts can be
+        liked once per account and replied to in a short thread.
       </p>
 
       <h2>Writing rules</h2>

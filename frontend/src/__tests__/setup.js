@@ -22,6 +22,20 @@ for (const name of ['localStorage', 'sessionStorage']) {
   }
 }
 
+// jsdom ships no matchMedia, but the nav (layout breakpoints) and Mochi's Corner
+// (reduced-motion check) both call it. Every test runs in the "wide window, motion
+// allowed" world: matches is always false, listeners are accepted and ignored.
+if (typeof window !== 'undefined' && !window.matchMedia) {
+  window.matchMedia = (query) => ({
+    matches: false,
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  });
+}
+
 // The composer autosaves into localStorage; a test must never inherit another
 // test's draft, so the store starts empty every time.
 beforeEach(() => {

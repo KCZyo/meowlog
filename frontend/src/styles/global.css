@@ -88,6 +88,40 @@ html[data-theme='dark'] {
   100% { background-position: -200% 0; }
 }
 
+/* Mochi's Corner (route /cats): the idle cat's parts. Which animation runs is
+   chosen by data-pose on the wrapper, so one SVG covers every act. The global
+   prefers-reduced-motion rule at the bottom of this file still flattens all of
+   it; the page itself also stops the wander engine for those users. */
+.yardcat .yc-tail { transform-origin: 20px 74px; animation: meow-tail-sway 3.2s ease-in-out infinite; }
+.yardcat .yc-tongue, .yardcat .yc-zzz { opacity: 0; }
+
+.yardcat--walk-left .yc-legs-front, .yardcat--walk-right .yc-legs-front,
+.yardcat--walk-left .yc-legs-back, .yardcat--walk-right .yc-legs-back {
+  animation: meow-trot 0.5s ease-in-out infinite alternate;
+}
+.yardcat--walk-left .yc-legs-back, .yardcat--walk-right .yc-legs-back { animation-delay: 0.25s; }
+
+.yardcat--nap .yc-body { animation: meow-breathe 3s ease-in-out infinite; }
+.yardcat--nap .yc-tail { animation: none; }
+.yardcat--nap .yc-zzz { opacity: 1; animation: meow-zzz-float 2.6s ease-in-out infinite; }
+
+.yardcat--groom .yc-head { animation: meow-lick-nod 0.9s ease-in-out infinite; }
+.yardcat--groom .yc-tongue { opacity: 1; animation: meow-tongue-flick 0.9s ease-in-out infinite; }
+
+.yardcat--stretch .yc-body { animation: meow-catastrophe 1.4s ease-in-out infinite; }
+
+@keyframes meow-tail-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(7deg); } }
+@keyframes meow-trot { 0% { transform: translateY(0); } 100% { transform: translateY(-5px); } }
+@keyframes meow-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.05); } }
+@keyframes meow-zzz-float { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-6px); opacity: 1; } }
+@keyframes meow-lick-nod { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg) translateY(3px); } }
+@keyframes meow-tongue-flick { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+@keyframes meow-catastrophe { 0%, 100% { transform: scaleX(1) scaleY(1); } 45% { transform: scaleX(1.14) scaleY(0.88); } }
+@keyframes meow-bubble-pop {
+  0% { transform: translateX(-50%) scale(0.6); opacity: 0; }
+  100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
 @keyframes meow-pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.12); }

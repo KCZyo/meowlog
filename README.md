@@ -139,6 +139,7 @@ into the admin role, which is the point of the exercise.
 | `/forgot-password` | Ask for a reset link by e-mail |
 | `/reset-password` | Follow the link's token and choose a new password |
 | `/about` | What MeowLog is, the writing rules, the demo accounts, how it is kept safe |
+| `/cats` | Mochi's Corner: no posts, no sign-in - an idle cat that wanders, naps, grooms and answers clicks |
 | `/u/:username` | Public profile with that account's posts |
 | `/me` | My posts (an anonymous visitor is sent to `/signin`) |
 | `/p/:id` | One post |
@@ -268,7 +269,7 @@ parsed by Chrome without errors; that both icons exist at their declared sizes a
 square PNGs; that the built app registers a service worker scoped to the whole site which
 controls the page after a reload; that the cache names carry the `meowlog-` version
 prefix; that `offline.html` is precached; that nothing under `/api/` is cached, before or
-after API traffic; that all fifteen route paths answer with their own page - the Welcome
+after API traffic; that all sixteen route paths answer with their own page - the Welcome
 gate on `/`, the public timeline on `/timeline`, the sign-in hints for `/me`, `/settings`
 and `/admin` while nobody is signed in; that the 404 page offers both the timeline and the
 front page; that `index.html` and `offline.html` carry the same brown theme colour; that

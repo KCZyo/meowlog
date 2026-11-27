@@ -32,6 +32,7 @@ import TagPage from './pages/TagPage.jsx';
 import NotificationsPage from './pages/NotificationsPage.jsx';
 import FollowListPage from './pages/FollowListPage.jsx';
 import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
+import CatPage from './pages/CatPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 
 const theme = {
@@ -188,6 +189,9 @@ export default function App() {
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/about" element={<AboutPage />} />
+              {/* Mochi's Corner: the one page with no content on purpose - a cat that
+                  wanders, naps, grooms and answers clicks. No API, works offline. */}
+              <Route path="/cats" element={<CatPage />} />
               <Route path="/u/:username" element={<ProfilePage user={user} />} />
               {/* The follow graph lists: two explicit static-suffix routes, so an
                   unknown /u/alex/whatever still falls through to the 404 page. */}
