@@ -26,6 +26,8 @@ import { logout } from '../api.js';
 
 /** Below this width the bar switches to the icon-button layout (phone + iPad). */
 const NARROW_QUERY = '(max-width: 1024px)';
+/* Below this width the phone bottom tab bar appears (see the bottom of the file). */
+const PHONE_WIDTH = '(max-width: 640px)';
 
 /** True while the window is phone/iPad sized; re-renders when it crosses the line. */
 function useIsNarrow() {
@@ -41,6 +43,20 @@ function useIsNarrow() {
   return narrow;
 }
 
+/** True only at phone width, where the bottom tab bar takes over. */
+function useIsPhone() {
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_WIDTH).matches);
+
+  useEffect(() => {
+    const media = window.matchMedia(PHONE_WIDTH);
+    const onChange = (event) => setPhone(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
+  return phone;
+}
+
 // A full-width bar pinned to the very top of every page. Three grid columns on a wide
 // window: logo far left, links dead-centre, account pill on the right. On a narrow
 // window the second column carries the two icon buttons and no links render in the bar.
@@ -48,7 +64,13 @@ const Bar = styled.nav`
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--meow-primary);
+  background: var(--meow-primary); /* solid fallback */
+  /* Frosted bar: the semi-transparent token is applied on top of the solid
+     fallback, so the bar still reads correctly if backdrop-filter is missing. */
+  @supports (backdrop-filter: blur(6px)) {
+    background: var(--meow-bar-bg);
+    backdrop-filter: blur(6px);
+  }
   color: var(--meow-on-primary);
   padding: 10px var(--meow-gap);
   display: grid;
@@ -248,6 +270,49 @@ const PanelAction = styled.button`
   ${panelItemStyles}
 `;
 
+// The phone bottom bar: the five destinations a thumb can reach without
+// stretching. It only renders below PHONE_WIDTH (narrower than the nav's own
+// icon-button breakpoint, so tablets keep the top bar alone). The top bar stays
+// exactly as it is - this adds reachability, it does not replace navigation.
+const BottomBar = styled.nav`
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5; /* below the nav panels (10) and far below dialogs (20) */
+  display: flex;
+  justify-content: space-around;
+  align-items: stretch;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--meow-primary);
+  color: var(--meow-on-primary);
+  border-top: 2px solid var(--meow-on-primary-line);
+`;
+
+const BottomTab = styled(NavLink)`
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 0.72rem;
+  font-weight: 600;
+
+  &:hover { background: var(--meow-on-primary-soft); }
+
+  &[aria-current='page'] {
+    background: var(--meow-accent);
+    color: var(--meow-on-accent);
+  }
+`;
+
+const BottomGlyph = styled.span`
+  font-size: 1.25rem;
+  line-height: 1;
+`;
+
 // "Signed in as @name": a label inside the panel, not a link.
 const PanelHandle = styled.span`
   display: block;
@@ -388,6 +453,7 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const narrow = useIsNarrow();
+  const phone = useIsPhone();
   // null = both lists closed. 'pages' = the three-lines list, 'account' = the person list.
   const [open, setOpen] = useState(null);
   const barRef = useRef(null);
@@ -500,6 +566,7 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
   const openAccount = () => setOpen(open === 'account' ? null : 'account');
 
   return (
+    <>
     <Bar aria-label="Main navigation" ref={barRef}>
       <Brand to="/">
         <CatBalloon />
@@ -567,5 +634,32 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
 
       {note && <Note role="status">{note}</Note>}
     </Bar>
+
+    {/* Phone only: the same destinations a thumb can reach. It sits OUTSIDE the
+        top bar's nav element - nested navigation landmarks confuse assistive
+        tech, and the PWA harness counts links inside the main nav. Visible text
+        under each glyph is the accessible name; the glyph spans are decoration
+        and stay aria-hidden. */}
+    {phone && (
+      <BottomBar aria-label="Phone navigation">
+        <BottomTab to="/timeline" end>
+          <BottomGlyph aria-hidden="true">🐾</BottomGlyph>
+          Timeline
+        </BottomTab>
+        <BottomTab to="/about">
+          <BottomGlyph aria-hidden="true">🧭</BottomGlyph>
+          About
+        </BottomTab>
+        <BottomTab to="/notifications">
+          <BottomGlyph aria-hidden="true">🔔</BottomGlyph>
+          Alerts
+        </BottomTab>
+        <BottomTab to={user ? '/me' : '/signin'}>
+          <BottomGlyph aria-hidden="true">🐈</BottomGlyph>
+          {user ? 'My posts' : 'Sign in'}
+        </BottomTab>
+      </BottomBar>
+    )}
+    </>
   );
 }

@@ -42,7 +42,7 @@ tools/
   ollama-spy.php        throwaway stand-in for Ollama (assist checks need no GPU)
   verify-pwa.mjs        54 checks against the built app in real Chrome
   ui-dock-check.py      13 checks driving the corner help desk in real Chrome
-  src/__tests__/        48 Vitest + Testing Library component tests (npm test)
+  src/__tests__/        56 Vitest + Testing Library component tests (npm test)
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
 (performance / accessibility / best practices / SEO) - raw report kept at

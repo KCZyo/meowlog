@@ -13,7 +13,9 @@ import styled from '@emotion/styled';
 const Card = styled.section`
   margin-top: 8px;
   padding: 30px var(--meow-gap) 26px;
-  background: var(--meow-surface);
+  /* Soft pastel wash behind the welcome copy - the palette's own accent,
+     faded out, rather than a new colour (design tokens stay in charge). */
+  background: linear-gradient(165deg, var(--meow-chip) 0%, var(--meow-surface) 46%);
   border: 3px solid var(--meow-accent);
   border-radius: 18px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);

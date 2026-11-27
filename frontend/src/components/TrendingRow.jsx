@@ -28,6 +28,16 @@ const Row = styled.nav`
   }
 `;
 
+// The rank numeral in front of each chip - chunky typography, the tag itself
+// stays the accessible name (tests pin /^#cats/ style names, so the rank is
+// aria-hidden decoration inside the link).
+const Rank = styled.span`
+  color: var(--meow-muted);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  margin-right: 4px;
+`;
+
 const Chip = styled(Link)`
   border: 2px solid var(--meow-line);
   border-radius: 999px;
@@ -73,9 +83,9 @@ export default function TrendingRow() {
   return (
     <Row aria-label="Trending tags this week">
       <h2>Trending this week</h2>
-      {tags.map((entry) => (
+      {tags.map((entry, index) => (
         <Chip key={entry.tag} to={`/tag/${encodeURIComponent(entry.tag)}`}>
-          #{entry.tag} <small>· {entry.uses}</small>
+          <Rank aria-hidden="true">{index + 1}.</Rank>#{entry.tag} <small>· {entry.uses}</small>
         </Chip>
       ))}
     </Row>

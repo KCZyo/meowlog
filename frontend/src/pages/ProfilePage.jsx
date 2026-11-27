@@ -13,7 +13,15 @@ import { Link, useParams } from 'react-router-dom';
 import styled from '@emotion/styled';
 import PostList from '../components/PostList.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
+import Avatar from '../components/Avatar.jsx';
 import { getUser, followUser, unfollowUser } from '../api.js';
+
+// Handle + avatar share one line, the way the timeline card lays an author out.
+const Handle = styled.h1`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+`;
 
 const Stats = styled.p`
   display: flex;
@@ -114,7 +122,10 @@ export default function ProfilePage({ user }) {
 
   return (
     <section>
-      <h1>@{username}</h1>
+      <Handle>
+        <Avatar username={username} size={52} />
+        <span>@{username}</span>
+      </Handle>
 
       {error && (
         <>

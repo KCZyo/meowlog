@@ -5,7 +5,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import PostCard, { formatDateTime } from '../components/PostCard.jsx';
+import PostCard, { formatDateTime, formatRelative } from '../components/PostCard.jsx';
 import * as api from '../api.js';
 
 vi.mock('../api.js', () => ({
@@ -38,7 +38,7 @@ function post(overrides) {
 }
 
 function renderCard(p, user, onDelete = () => {}) {
-  render(
+  return render(
     <MemoryRouter>
       <PostCard post={p} user={user} onDelete={onDelete} />
     </MemoryRouter>
@@ -55,7 +55,31 @@ describe('formatDateTime', () => {
   });
 });
 
+describe('formatRelative', () => {
+  it('uses a relative label for recent posts', () => {
+    const now = new Date('2026-11-27T12:00:00');
+    expect(formatRelative('2026-11-27 11:55:00', now)).toBe('5m');
+    expect(formatRelative('2026-11-27 09:00:00', now)).toBe('3h');
+    expect(formatRelative('2026-11-27 11:59:30', now)).toBe('just now');
+  });
+
+  it('falls back to the absolute date past a day', () => {
+    const now = new Date('2026-11-27T12:00:00');
+    expect(formatRelative('2026-03-14 09:30:00', now)).toMatch(/14 Mar/);
+  });
+
+  it('returns the original text if the value cannot be a date', () => {
+    expect(formatRelative('not a date')).toBe('not a date');
+  });
+});
+
 describe('PostCard visibility', () => {
+  it('puts an initials avatar in the author line', () => {
+    const { container } = renderCard(post({}));
+    const discs = container.querySelectorAll('[aria-hidden="true"]');
+    const letter = [...discs].find((el) => el.textContent === 'm');
+    expect(letter).toBeTruthy();
+  });
   it('offers edit and delete only on the author\u2019s own card', () => {
     renderCard(post({}), author);
     expect(screen.getByRole('link', { name: /Edit the post from mia/ })).toBeInTheDocument();

@@ -62,6 +62,12 @@ const Content = styled.main`
   max-width: 680px;
   margin: 0 auto;
   padding: var(--meow-gap);
+
+  /* The phone bottom bar is position:fixed, so the last card on a page would
+     hide behind it without reserved space. Matches NavBar's PHONE_WIDTH. */
+  @media (max-width: 640px) {
+    padding-bottom: 88px;
+  }
 `;
 
 const OfflineNotice = styled.p`

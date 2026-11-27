@@ -104,6 +104,33 @@ const MoreButton = styled.button`
   &:disabled { opacity: 0.6; cursor: default; }
 `;
 
+// Placeholder card matching the real card's box language (surface, 2px line,
+// same radius/spacing) so the swap to real posts does not move the page.
+const SkeletonGroup = styled.div`
+  .skeleton-line {
+    height: 12px;
+    margin: 10px 0;
+    border-radius: 6px;
+    background: linear-gradient(
+      100deg,
+      var(--meow-skeleton) 40%,
+      var(--meow-skeleton-hi) 50%,
+      var(--meow-skeleton) 60%
+    );
+    background-size: 200% 100%;
+    animation: meow-shimmer 1.4s linear infinite;
+  }
+`;
+
+const SkeletonCard = styled.div`
+  background: var(--meow-surface);
+  border: 2px solid var(--meow-line);
+  border-left: 6px solid var(--meow-skeleton);
+  border-radius: var(--meow-radius);
+  padding: 14px 16px;
+  margin: 0 0 12px;
+`;
+
 const ScopeRow = styled.div`
   display: flex;
   gap: 8px;
@@ -273,7 +300,17 @@ export default function TimelinePage({ user, assistAvailable = false }) {
       )}
 
       {!error && posts === null && (
-        <StatusMessage variant="loading">{query ? 'Searching…' : 'Loading posts…'}</StatusMessage>
+        <>
+          <StatusMessage variant="loading">{query ? 'Searching…' : 'Loading posts…'}</StatusMessage>
+          {/* Skeleton cards: the list keeps its shape while loading, so posts
+              do not jump the layout when they arrive. aria-hidden - the
+              sentence above is what assistive technology hears. */}
+          <SkeletonGroup aria-hidden="true">
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </SkeletonGroup>
+        </>
       )}
 
       {!error && posts !== null && posts.length === 0 && (

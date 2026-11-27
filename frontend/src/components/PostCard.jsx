@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from '@emotion/styled';
 import { likePost, unlikePost } from '../api.js';
+import Avatar from './Avatar.jsx';
 import MentionText from './MentionText.jsx';
 
 const Card = styled.article`
@@ -22,6 +23,22 @@ const Card = styled.article`
   border-radius: var(--meow-radius);
   padding: 14px 16px;
   margin: 0 0 12px;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+
+  /* A whisper of lift on hover - micro-interaction, not motion for its own
+     sake; the global reduced-motion rule flattens it for users who opt out. */
+  &:hover {
+    box-shadow: 0 4px 14px var(--meow-shadow);
+    transform: translateY(-1px);
+  }
+`;
+
+// Avatar + handle sit side by side at the top of the card, the way every
+// microblog lays out an author line.
+const AuthorLine = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
 `;
 
 const Head = styled.div`
@@ -138,6 +155,10 @@ const LikeButton = styled.button`
   border-color: var(--meow-accent);
   font-variant-numeric: tabular-nums;
 
+  /* Optimistic feedback made visible: the button pops the instant it flips to
+     liked. Reduced-motion users get the flattened animation from global.css. */
+  ${(props) => (props.$liked ? 'animation: meow-pop 0.3s ease;' : '')}
+
   &:hover {
     background: var(--meow-accent);
     color: var(--meow-on-accent);
@@ -160,6 +181,25 @@ const CommentLink = styled(Link)`
 `;
 
 /** The API sends "YYYY-MM-DD HH:MM:SS"; make it readable without a date library. */
+/**
+ * Relative label for a fresh-feeling timeline (a 2026 pattern: "5m", "3h"),
+ * falling back to the absolute date past a day so old posts stay precise.
+ * formatDateTime is kept as the absolute form - it is what the tooltip shows
+ * and what the component tests pin down.
+ */
+export function formatRelative(value, now = new Date()) {
+  const date = new Date(value.replace(' ', 'T'));
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return formatDateTime(value);
+}
+
 export function formatDateTime(value) {
   const date = new Date(value.replace(' ', 'T'));
   if (Number.isNaN(date.getTime())) {
@@ -217,12 +257,15 @@ export default function PostCard({ post, user, onDelete }) {
       css={isHidden ? { borderLeftColor: 'var(--meow-error)' } : undefined}
     >
       <Head>
-        <span>
-          <Author to={`/u/${encodeURIComponent(post.username)}`}>@{post.username}</Author>
-          {isOwn && <span className="visually-hidden"> (your post)</span>}
-        </span>
-        <When to={`/p/${post.id}`}>
-          <time dateTime={post.createdAt.replace(' ', 'T')}>{formatDateTime(post.createdAt)}</time>
+        <AuthorLine>
+          <Avatar username={post.username} />
+          <span>
+            <Author to={`/u/${encodeURIComponent(post.username)}`}>@{post.username}</Author>
+            {isOwn && <span className="visually-hidden"> (your post)</span>}
+          </span>
+        </AuthorLine>
+        <When to={`/p/${post.id}`} title={formatDateTime(post.createdAt)}>
+          <time dateTime={post.createdAt.replace(' ', 'T')}>{formatRelative(post.createdAt)}</time>
           {wasEdited ? ' · edited' : ''}
         </When>
       </Head>

@@ -78,6 +78,12 @@ const Dock = styled.div`
   right: 16px;
   bottom: 16px;
   z-index: 60;
+
+  /* The phone bottom tab bar occupies the bottom strip; Coco floats above it
+     so neither control hides the other. Same 640px line as the bar itself. */
+  @media (max-width: 640px) {
+    bottom: 88px;
+  }
   display: flex;
   flex-direction: column;
   align-items: flex-end;

@@ -11,8 +11,29 @@
 
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import styled from '@emotion/styled';
 import StatusMessage from '../components/StatusMessage.jsx';
+import Avatar from '../components/Avatar.jsx';
 import { getFollowGraph } from '../api.js';
+
+// One row per account: the same avatar + handle language as the timeline card.
+const GraphRow = styled.li`
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+
+  a {
+    color: var(--meow-primary);
+    font-weight: 700;
+  }
+`;
+
+const GraphList = styled.ul`
+  margin: 0;
+  padding: 0;
+`;
 
 export default function FollowListPage({ direction }) {
   // 'followers' | 'following' - which list this route instance renders.
@@ -76,13 +97,14 @@ export default function FollowListPage({ direction }) {
       )}
 
       {!error && names !== null && names.length > 0 && (
-        <ul>
+        <GraphList>
           {names.map((name) => (
-            <li key={name}>
+            <GraphRow key={name}>
+              <Avatar username={name} size={36} />
               <Link to={`/u/${encodeURIComponent(name)}`}>@{name}</Link>
-            </li>
+            </GraphRow>
           ))}
-        </ul>
+        </GraphList>
       )}
     </section>
   );
