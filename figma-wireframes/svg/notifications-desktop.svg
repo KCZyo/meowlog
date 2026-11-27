@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900">
+<title>Notifications - desktop</title>
+<rect width="1440" height="900" fill="#FFFFFF"/>
+<rect x="0" y="0" width="1440" height="60" rx="0" fill="#ECE7E1" stroke="none" stroke-width="1.5"/>
+<g stroke="#3A2E28" stroke-width="1.6" fill="none"><path d="M 27.4 21.0 l 3.6 -7.2 l 5.4 4.5 M 52.6 21.0 l -3.6 -7.2 l -5.4 4.5"/><circle cx="40" cy="31.8" r="10.8"/><path d="M 31.9 38.1 q -2.7 3.6 -0.9 6.3 M 48.1 38.1 q 4.5 0.9 6.3 -1.8"/></g>
+<circle cx="35.95" cy="30.9" r="0.9900000000000001" fill="#3A2E28" stroke="#3A2E28" stroke-width="1.5"/>
+<circle cx="44.05" cy="30.9" r="0.9900000000000001" fill="#3A2E28" stroke="#3A2E28" stroke-width="1.5"/>
+<text x="60" y="35" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#3A2E28" text-anchor="start">MeowLog</text>
+<text x="150" y="35" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#3A2E28" text-anchor="start">Timeline</text>
+<text x="260" y="35" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#3A2E28" text-anchor="start">Search</text>
+<text x="354" y="35" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="400" fill="#3A2E28" text-anchor="start">About</text>
+<path d="M 1312 20 q 8 -8 16 0 l 0 10 l 8 4 l -32 0 l 8 -4 z" fill="none" stroke="#B9AEA4"/>
+<text x="1344" y="34" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#8B8078" text-anchor="start">bell</text>
+<circle cx="1388" cy="30" r="15" fill="#ECE7E1" stroke="#CFC6BC" stroke-width="1.5"/>
+<circle cx="1388" cy="27.75" r="4.8" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<path d="M 1379.75 39.3 Q 1388 29.25 1396.25 39.3" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<line x1="0" y1="60" x2="1440" y2="60" stroke="#B9AEA4" stroke-width="1.5"/>
+<text x="260" y="104" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="600" fill="#3A2E28" text-anchor="start">Notifications</text>
+<rect x="260" y="126" width="640" height="56" rx="10" fill="#F6F2EE" stroke="#B9AEA4" stroke-width="1.5"/>
+<circle cx="290" cy="154" r="12" fill="#ECE7E1" stroke="#CFC6BC" stroke-width="1.5"/>
+<circle cx="290" cy="152.2" r="3.84" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<path d="M 283.4 161.44 Q 290 153.4 296.6 161.44" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<text x="316" y="152" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#3A2E28" text-anchor="start">@name liked your post</text>
+<text x="316" y="168" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#8B8078" text-anchor="start">1h</text>
+<circle cx="876" cy="154" r="4" fill="#E8833A" stroke="#E8833A" stroke-width="1.5"/>
+<rect x="260" y="192" width="640" height="56" rx="10" fill="#FFF" stroke="#B9AEA4" stroke-width="1.5"/>
+<circle cx="290" cy="220" r="12" fill="#ECE7E1" stroke="#CFC6BC" stroke-width="1.5"/>
+<circle cx="290" cy="218.2" r="3.84" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<path d="M 283.4 227.44 Q 290 219.4 296.6 227.44" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<text x="316" y="218" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="600" fill="#3A2E28" text-anchor="start">@name replied to your post</text>
+<text x="316" y="234" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#8B8078" text-anchor="start">1h</text>
+<circle cx="876" cy="220" r="4" fill="#E8833A" stroke="#E8833A" stroke-width="1.5"/>
+<rect x="260" y="258" width="640" height="56" rx="10" fill="#F6F2EE" stroke="#B9AEA4" stroke-width="1.5"/>
+<circle cx="290" cy="286" r="12" fill="#ECE7E1" stroke="#CFC6BC" stroke-width="1.5"/>
+<circle cx="290" cy="284.2" r="3.84" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<path d="M 283.4 293.44 Q 290 285.4 296.6 293.44" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<text x="316" y="284" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#3A2E28" text-anchor="start">@name mentioned you</text>
+<text x="316" y="300" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#8B8078" text-anchor="start">1h</text>
+<rect x="260" y="324" width="640" height="56" rx="10" fill="#FFF" stroke="#B9AEA4" stroke-width="1.5"/>
+<circle cx="290" cy="352" r="12" fill="#ECE7E1" stroke="#CFC6BC" stroke-width="1.5"/>
+<circle cx="290" cy="350.2" r="3.84" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<path d="M 283.4 359.44 Q 290 351.4 296.6 359.44" fill="none" stroke="#CFC6BC" stroke-width="1.2"/>
+<text x="316" y="350" font-family="Segoe UI, Arial, sans-serif" font-size="12" font-weight="400" fill="#3A2E28" text-anchor="start">@name started following you</text>
+<text x="316" y="366" font-family="Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="400" fill="#8B8078" text-anchor="start">1h</text>
+<text x="260" y="408" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#8B8078" text-anchor="start">new activity arrives for mentions, likes, replies and follows</text>
+</svg>
