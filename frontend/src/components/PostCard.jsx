@@ -195,6 +195,21 @@ const CommentLink = styled(Link)`
   }
 `;
 
+// An explicit way to open any post - on every card, not just the tiny
+// timestamp. Especially on "My posts", tapping the post itself is the natural
+// gesture; without this link only the timestamp and the comment count lead to
+// the post page.
+const OpenLink = styled(Link)`
+  ${actionBase}
+  background: var(--meow-primary);
+  color: var(--meow-on-primary);
+  border-color: var(--meow-primary);
+
+  &:hover {
+    filter: brightness(0.94);
+  }
+`;
+
 /** The API sends "YYYY-MM-DD HH:MM:SS"; make it readable without a date library. */
 /**
  * Relative label for a fresh-feeling timeline (a 2026 pattern: "5m", "3h"),
@@ -312,6 +327,9 @@ export default function PostCard({ post, user, onDelete, removing = false }) {
       )}
 
       <Actions>
+        <OpenLink to={`/p/${post.id}`} aria-label={`Open the post from ${post.username}`}>
+          Open
+        </OpenLink>
         <CommentLink to={`/p/${post.id}`} aria-label={`Comments on the post from ${post.username}`}>
           💬 {post.commentCount ?? 0}
         </CommentLink>

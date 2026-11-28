@@ -598,6 +598,11 @@ export default function NavBar({ user, onSignedOut, theme = 'light', onToggleThe
         <PanelHandle>Signed in as @{user.username}</PanelHandle>
       </li>
       <li>
+        {/* The user's own public page: followers/following counts and their
+            posts, exactly what any visitor sees at /u/<name>. */}
+        <PanelTab to={`/u/${encodeURIComponent(user.username)}`}>My profile</PanelTab>
+      </li>
+      <li>
         <PanelTab to="/notifications" aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}>
           Notifications{unreadCount > 0 ? ` · ${unreadCount} new` : ''}
         </PanelTab>

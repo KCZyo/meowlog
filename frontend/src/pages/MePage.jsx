@@ -7,13 +7,37 @@
 // =====================================================================================
 
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
+import styled from '@emotion/styled';
 import PostList from '../components/PostList.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
+import Avatar from '../components/Avatar.jsx';
 import { getUser } from '../api.js';
+
+// Same handle + stats language as the public profile page: the user reaches
+// their own followers/following lists from here exactly the way a visitor does.
+const Handle = styled.h1`
+  display: flex;
+  align-items: center;
+  gap: 12px;
+`;
+
+const Stats = styled.p`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--meow-muted);
+  font-size: 0.9rem;
+
+  a {
+    color: var(--meow-primary);
+    font-weight: 700;
+  }
+`;
 
 export default function MePage({ user, sessionLoaded }) {
   const [posts, setPosts] = useState(null);
+  const [stats, setStats] = useState(null); // {followers, following}
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -22,11 +46,13 @@ export default function MePage({ user, sessionLoaded }) {
     }
     let pageStillOpen = true;
     setPosts(null);
+    setStats(null);
     setError('');
     getUser(user.username)
       .then((profile) => {
         if (pageStillOpen) {
           setPosts(profile.posts);
+          setStats({ followers: profile.followers ?? 0, following: profile.following ?? 0 });
         }
       })
       .catch((problem) => {
@@ -54,8 +80,26 @@ export default function MePage({ user, sessionLoaded }) {
 
   return (
     <section>
-      <h1>My posts</h1>
-      <p>These are the posts you can edit or delete - the same ones on the timeline.</p>
+      <Handle>
+        <Avatar username={user.username} size={52} />
+        <span>My posts</span>
+      </Handle>
+      {stats !== null && (
+        <Stats>
+          <span>
+            <Link to={`/u/${encodeURIComponent(user.username)}/followers`}>{stats.followers}</Link>{' '}
+            followers
+          </span>
+          <span>
+            <Link to={`/u/${encodeURIComponent(user.username)}/following`}>{stats.following}</Link>{' '}
+            following
+          </span>
+          <span>
+            <Link to={`/u/${encodeURIComponent(user.username)}`}>View my public profile</Link>
+          </span>
+        </Stats>
+      )}
+      <p>These are the posts you can edit or delete - the same ones on the timeline. Tap a post's time to open it with its comments.</p>
 
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
       {!error && posts === null && <StatusMessage variant="loading">Loading your posts…</StatusMessage>}
