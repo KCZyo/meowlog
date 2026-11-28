@@ -1,27 +1,34 @@
-# MeowLog Figma wireframes (issue #19)
+# MeowLog Figma wireframes
 
-Low-fidelity grey-box wireframes for every key screen, generated from the
-real component structure in frontend/src (labels match the shipped UI).
+Low-fidelity SVG wireframes for Figma import, regenerated from the **shipped app**
+(service worker meowlog-v31, Nov 2026). 26 artboards: 13 screens x desktop 1440x900
+and mobile 390x844.
 
-Sizes: desktop 1440x900, mobile 390x844 (as the issue requires).
-24 screens: timeline, post detail + comments, sign-in/register,
-e-mail verify, forgot/reset password, profile, settings, moderator panel,
-search/hashtag, notifications, welcome gate, follower/following lists.
+## Screens
+| Screen | Route | Notes |
+|---|---|---|
+| welcome | / | signed-out gate |
+| auth | /login, /register | register adds username + e-mail code step |
+| verify | (after register) | 6-digit code, auto-login |
+| reset-password | /forgot + link page | |
+| timeline | / | All/Following scope tabs, composer, search, trending, MeowAssist summarise + AI shorten, Coco help corner |
+| post-detail | /p/:id | comment form + list |
+| tag | /tag/:name | reached from tag chips / trending, not a nav tab |
+| profile | /u/:name | public page; follower/following counts link to the lists |
+| **my-posts** | **/me** | **own header + follow counts + composer (create posts here) + edit/delete on own cards** |
+| follow-lists | /u/:name/followers, /following | tabbed |
+| notifications | /notifications | bell + Alerts tab |
+| settings | /settings | password change w/ e-mail code, Admin entry (moderator only) |
+| moderator | /admin | hide / restore / delete only |
+
+## Nav model (matches the app)
+- Desktop: logo | Timeline, About | theme toggle, bell (unread badge), @username
+  pill -> My profile / Notifications / My posts / Settings / Sign out.
+- Mobile: top bar (logo, theme, bell, person, hamburger) + bottom bar
+  Timeline / About / Alerts / My posts.
 
 ## Files
-- svg/    vector source (editable)
-- png/    2x renders, drop straight into Figma
-- gen_wireframes.py    regenerate everything: `python3 gen_wireframes.py`
-  (then re-render PNGs with headless Chrome)
-
-## Importing into Figma (about 30-45 min)
-1. figma.com -> New design file, name it "MeowLog wireframes".
-2. Drag the 12 *-desktop.png into the canvas; space them in a row.
-3. Drag the 12 *-mobile.png below, aligned under their desktop twin.
-4. Optional but nice: select all -> name frames; or re-draw as real
-   Figma frames (the PNGs are 2x so they snap to exact 1440/390 widths
-   when you set the image to 50% scale).
-5. Prototype mode: link e.g. Welcome -> Sign in -> Timeline -> Post detail
-   to give the reviewer a click path (5-8 links is enough).
-6. Share -> "Anyone with the link can view" -> paste the URL into issue #19,
-   then close the issue.
+- `svg/` - import these into Figma (File > Import, or drag onto a page).
+- `png/` - 1:1 previews rendered with headless Chrome for quick review.
+- `gen_wireframes.py` - edit and re-run `python gen_wireframes.py` to regenerate;
+  re-render PNGs with Playwright/Chrome if needed.

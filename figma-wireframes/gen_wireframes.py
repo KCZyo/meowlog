@@ -1,5 +1,16 @@
 """MeowLog wireframe generator (issue #19).
 Low-fidelity grey-box wireframes, mobile 390x844 + desktop 1440x900.
+Regenerated 2026-11-28 to match the shipped app at SW meowlog-v31:
+- nav: page tabs are Timeline + About only; theme toggle; bell with unread
+  badge; one person pill/menu owning My profile / Notifications / My posts /
+  Settings / Sign out (My profile = the user's own public page).
+- phone chrome: top bar (logo, theme, bell, person, hamburger) + a four-tab
+  bottom bar (Timeline / About / Alerts / My posts).
+- timeline: All / Following scope tabs, New post composer, search row on the
+  page, MeowAssist summarise strip, Coco help corner, like + comment buttons.
+- My posts (NEW screen): own profile header with follower/following links,
+  composer (create posts here), own posts with edit/delete.
+- profile / follow lists / post detail wording matches the shipped copy.
 """
 import os, html
 
@@ -62,6 +73,10 @@ class S:
         self.c(x - 4.5*s, y + 1*s, 1.1*s, fill=INK, stroke=INK); self.c(x + 4.5*s, y + 1*s, 1.1*s, fill=INK, stroke=INK)
     def bell(self, x, y):
         self.p.append(f'<path d="M {x-8} {y-6} q 8 -8 16 0 l 0 10 l 8 4 l -32 0 l 8 -4 z" fill="none" stroke="{LINE}"/>')
+    def coco(self, cx, cy, rr=26):
+        # MeowAssist corner mascot button (Coco), bottom-right of signed-in pages
+        self.c(cx, cy, rr, fill=FILL, stroke=ACC, sw=2)
+        self.catmark(cx, cy - rr*0.10, rr*0.40)
     def save(self):
         self.p.append("</svg>")
         open(os.path.join(SVGDIR, self.name + ".svg"), "w", encoding="utf-8").write("\n".join(self.p))
@@ -70,91 +85,125 @@ class S:
 D, M = 1440, 900
 mw, mh = 390, 844
 
-def desk_nav(s, active=None):
+def desk_nav(s, active=None, account=None):
+    """Shipped desktop bar: logo | Timeline About | theme, bell, person pill.
+    `account` optionally renders the opened person menu."""
     s.r(0, 0, D, 60, fill=FILL, stroke="none", rx=0)
     s.catmark(40, 30, 0.9); s.t(60, 35, "MeowLog", 15, INK, True)
-    x = 150
-    for name in ["Timeline", "Search", "About"]:
+    x = D/2 - 76
+    for name in ["Timeline", "About"]:
         if name == active: s.r(x-8, 16, len(name)*8+16, 28, fill=FILL2, stroke=FILL2, rx=8)
-        s.t(x, 35, name, 13, INK, name == active); x += len(name)*8 + 46
-    s.bell(D-120, 26)
-    s.t(D-96, 34, "bell", 9.5, MUT)
-    s.avatar(D-52, 30, 15)
+        s.t(x, 35, name, 13, INK, name == active); x += len(name)*8 + 40
+    s.c(D-196, 30, 14, fill="none", stroke=LINE)
+    s.p.append(f'<path d="M {D-201} 28 a 6 6 0 0 0 10 5 l -4 -1 l -6 -4 z" fill="none" stroke="{LINE}" stroke-width="1.2"/>')
+    s.bell(D-152, 26); s.c(D-143, 33, 4, fill=ACC, stroke=ACC)
+    s.r(D-124, 14, 104, 32, fill=FILL2, stroke=LINE, rx=16)
+    s.avatar(D-106, 30, 11); s.t(D-90, 34, "@username", 11, INK, True)
     s.l(0, 60, D, 60)
+    if account:
+        s.r(D-244, 66, 224, 172, fill="#FFF", stroke=ACC, rx=10)
+        s.t(D-228, 88, "Signed in as @username", 10, MUT)
+        items = ["My profile", "Notifications", "My posts", "Settings"]
+        for i, item in enumerate(items):
+            on = item == account
+            if on: s.r(D-234, 96 + i*26, 204, 24, fill=FILL2, stroke=FILL2, rx=6)
+            s.t(D-228, 112 + i*26, item, 11.5, INK, on)
+        s.l(D-234, 206, D-40, 206)
+        s.t(D-228, 226, "Sign out", 11.5, "#6E645C")
 
 def mob_top(s):
     s.r(0, 0, mw, 52, fill=FILL, stroke="none", rx=0)
     s.catmark(28, 26, 0.8); s.t(46, 31, "MeowLog", 14, INK, True)
-    s.bell(mw-62, 26)
-    s.c(mw-62, 41, 4, fill=ACC, stroke=ACC)
-    s.avatar(mw-26, 26, 14)
+    s.c(mw-148, 26, 13, fill="none", stroke=LINE)
+    s.bell(mw-108, 24); s.c(mw-100, 31, 3.5, fill=ACC, stroke=ACC)
+    s.c(mw-64, 26, 13, fill="none", stroke=LINE)
+    s.c(mw-64, 22, 4.5); s.p.append(f'<path d="M {mw-71} 33 q 7 -6 14 0" fill="none" stroke="{LINE}" stroke-width="1.2"/>')
+    s.c(mw-26, 26, 13, fill="none", stroke=LINE)
+    s.l(mw-32, 21, mw-20, 21); s.l(mw-32, 26, mw-20, 26); s.l(mw-32, 31, mw-20, 31)
     s.l(0, 52, mw, 52)
 
 def mob_tabs(s, active=0):
     y = mh - 68
     s.l(0, y, mw, y)
-    items = ["Timeline", "Search", "Post", "Bell", "Me"]
+    items = ["Timeline", "About", "Alerts", "My posts"]
     for i, nm in enumerate(items):
-        cx = 40 + i * ((mw-80)//4)
-        if i == 2:
-            s.c(cx, y + 26, 20, fill=ACC, stroke=ACC); s.l(cx-8, y+26, cx+8, y+26, stroke="#FFF", sw=2); s.l(cx, y+18, cx, y+34, stroke="#FFF", sw=2)
-        else:
-            if i == active:
-                s.r(cx-26, y+6, 52, 40, fill=FILL, stroke=FILL, rx=10)
-            s.r(cx-11, y+12, 22, 16, rx=4)
-            s.t(cx, y+44, nm, 8.5, INK if i == active else MUT, i == active, "middle")
+        cx = 34 + i * ((mw-68)//3)
+        if i == active:
+            s.r(cx-30, y+6, 60, 40, fill=FILL, stroke=FILL, rx=10)
+        s.r(cx-11, y+12, 22, 16, rx=4)
+        s.t(cx, y+44, nm, 8.5, INK if i == active else MUT, i == active, "middle")
 
-def post_card(s, x, y, w, h, with_tags=True, mobile=False):
+def post_card(s, x, y, w, h, with_tags=True, mobile=False, own=False):
     s.r(x, y, w, h, fill="#FFF", stroke=LINE, rx=10)
     s.avatar(x+26, y+26, 14)
     s.t(x+50, y+24, "author", 12.5, INK, True)
     s.t(x+50, y+38, "3h", 9.5, MUT)
     s.lines(x+50, y+56, w-80, 1 if mobile else 2, gap=11)
     if with_tags:
-        cy = y + h - (30 if mobile else 38)
+        cy = y + h - (52 if mobile else 60)
         s.chip(x+50, cy, 62, "#tag")
         s.chip(x+120, cy, 52, "#tag")
-    yy = y + h - (44 if mobile else (52 if with_tags else 18))
-    for i, lab in enumerate(["like 12", "reply 3", "edit", "delete"]):
+    yy = y + h - (30 if mobile else 34)
+    labels = ["comment 3", "like 12"] + (["edit", "delete"] if own else [])
+    for i, lab in enumerate(labels):
         bx = x + 50 + i*(70 if mobile else 84)
         if bx + 56 <= x + w - 12:
             s.t(bx, yy + 4, lab, 10, "#6E645C")
+
 # ============ 1. Timeline ============
 def timeline_desktop():
     s = S(D, M, "timeline-desktop", "Timeline - desktop")
     desk_nav(s, "Timeline")
+    s.r(100, 84, 64, 30, fill=FILL2, stroke=FILL2, rx=15); s.t(132, 104, "All", 11, INK, True, "middle")
+    s.r(172, 84, 96, 30, fill="none", rx=15); s.t(220, 104, "Following", 11, MUT, False, "middle")
+    s.lbl(100, 138, "scope tabs: signed-in only")
     s.r(260, 84, 640, 150, fill="#FFF", stroke=LINE, rx=10)
-    s.t(280, 110, "What is happening today?", 12.5, MUT)
+    s.t(280, 110, "New post", 12.5, INK, True)
     s.lines(280, 128, 560, 2, gap=12)
     for i in range(4): s.r(280 + i*34, 168, 26, 26, fill=FILL, stroke=FILL, rx=6)
-    s.lbl(280, 212, "emoji shortcuts (insert at cursor)")
-    s.t(820, 206, "0 / 280", 10.5, MUT, False, "end")
-    s.btn(760, 190, 90, 32, "Post it")
+    s.lbl(280, 208, "emoji shortcuts", 9, MUT)
+    s.btn(560, 194, 110, 26, "AI shorten", "ghost")
+    s.lbl(560, 228, "MeowAssist rewrite-to-fit", 9, MUT)
+    s.t(880, 206, "0 / 280", 10.5, MUT, False, "end")
+    s.btn(800, 190, 80, 32, "Post it")
     s.r(940, 84, 220, 200, fill="#FFF", stroke=LINE, rx=10)
     s.t(960, 110, "Trending this week", 12.5, INK, True)
     for i in range(5):
         s.t(962, 136 + i*24, f"#{i+1}", 10.5, MUT); s.t(986, 136 + i*24, "#hashtag", 11.5, INK)
-    y = 254
-    for h in (128, 128, 128):
+    s.r(260, 254, 470, 36, fill="#FBFAF8", stroke=LINE, rx=8)
+    s.t(272, 277, "Search posts (e.g. deadline)", 11.5, MUT)
+    s.btn(742, 254, 138, 36, "Clear search", "ghost")
+    s.btn(260, 302, 180, 30, "Summarise the timeline")
+    s.lbl(462, 322, "MeowAssist (AI): 10 calls / 15 min per account")
+    y = 348
+    for h in (128, 128):
         post_card(s, 260, y, 640, h); y += h + 18
-    s.t(D/2, M-28, "older posts load on scroll", 10, MUT, False, "middle")
-    s.r(100, 120, 120, 30, fill="none", rx=6, dash="4 3"); s.t(160, 139, "Following feed", 10.5, MUT, False, "middle")
-    s.lbl(100, 172, "signed-in only toggle")
+    s.btn(260, y, 640, 34, "Older posts", "ghost")
+    s.coco(D-70, M-90)
+    s.lbl(D-70, M-52, "Coco help chat", 9, MUT)
     return s.save()
 
 def timeline_mobile():
     s = S(mw, mh, "timeline-mobile", "Timeline - mobile")
     mob_top(s)
-    s.r(14, 66, mw-28, 118, fill="#FFF", stroke=LINE, rx=10)
-    s.t(28, 88, "What is happening today?", 11.5, MUT)
-    s.lines(28, 104, mw-60, 1, gap=12)
-    for i in range(4): s.r(28 + i*30, 122, 24, 24, fill=FILL, stroke=FILL, rx=6)
-    s.t(mw-128, 170, "0 / 280", 9.5, MUT, False, "end"); s.btn(mw-120, 150, 84, 28, "Post it")
-    s.r(14, 198, mw-28, 44, fill="#FFF", stroke=LINE, rx=10)
-    s.t(28, 216, "Trending this week", 10.5, INK, True); s.chip(28, 222, 54, "#cat"); s.chip(90, 222, 60, "#coffee")
-    y = 256
-    for h in (118, 118):
-        post_card(s, 14, y, mw-28, h, mobile=True); y += h + 14
+    s.r(14, 66, 54, 26, fill=FILL2, stroke=FILL2, rx=13); s.t(41, 83, "All", 10, INK, True, "middle")
+    s.r(74, 66, 78, 26, fill="none", rx=13); s.t(113, 83, "Following", 10, MUT, False, "middle")
+    s.r(168, 66, mw-182, 26, fill="#FFF", stroke=LINE, rx=13)
+    s.t(180, 83, "#cat  #coffee  #code", 9.5, INK)
+    s.r(14, 102, mw-28, 112, fill="#FFF", stroke=LINE, rx=10)
+    s.t(28, 122, "New post", 11.5, INK, True)
+    s.lines(28, 136, mw-60, 1, gap=12)
+    for i in range(4): s.r(28 + i*30, 152, 24, 24, fill=FILL, stroke=FILL, rx=6)
+    s.t(mw-128, 202, "0 / 280", 9.5, MUT, False, "end"); s.btn(mw-118, 182, 84, 26, "Post it")
+    s.r(14, 226, mw-28, 32, fill="#FBFAF8", stroke=LINE, rx=8)
+    s.t(28, 246, "Search posts", 10.5, MUT)
+    s.btn(14, 268, 150, 28, "Summarise the timeline")
+    s.lbl(176, 287, "MeowAssist (AI)")
+    y = 310
+    for h in (116, 116):
+        post_card(s, 14, y, mw-28, h, mobile=True); y += h + 12
+    s.btn(14, y, mw-28, 30, "Older posts", "ghost")
+    s.coco(mw-44, mh-132, 22)
     mob_tabs(s, 0)
     return s.save()
 
@@ -168,18 +217,19 @@ def post_desktop():
     s.t(324, 140, "author", 13.5, INK, True); s.t(324, 156, "12 Nov 2026, 18:04", 10, MUT)
     s.lines(290, 186, 580, 3, gap=13)
     s.chip(290, 246, 62, "#tag"); s.chip(360, 246, 54, "#tag")
-    s.t(880, 268, "like 12   reply 3", 11, MUT, False, "end")
+    s.t(880, 268, "like 12   comment 3", 11, MUT, False, "end")
     s.l(270, 282, 890, 282)
     s.r(260, 296, 640, 86, fill="#FBFAF8", stroke=LINE, rx=10)
-    s.t(280, 320, "Add a reply (max 280, 20 per post)", 11, MUT)
+    s.t(280, 320, "Add a comment (max 280, 20 per post)", 11, MUT)
     s.lines(280, 334, 480, 1, gap=12)
-    s.t(880, 368, "0 / 280", 10, MUT, False, "end"); s.btn(790, 352, 90, 26, "Reply")
+    s.t(880, 368, "0 / 280", 10, MUT, False, "end"); s.btn(790, 352, 90, 26, "Comment")
     y = 400
     for i in range(3):
         s.r(260, y, 640, 74, fill="#FFF", stroke=LINE, rx=10)
         s.avatar(288, y+24, 12); s.t(312, y+22, "commenter", 11.5, INK, True); s.t(312, y+36, "1h", 9, MUT)
         s.lines(312, y+52, 540, 1, gap=10)
         y += 86
+    s.coco(D-70, M-90)
     return s.save()
 
 def post_mobile():
@@ -190,10 +240,10 @@ def post_mobile():
     s.avatar(40, 118, 14); s.t(64, 114, "author", 12.5, INK, True); s.t(64, 128, "3h", 9.5, MUT)
     s.lines(30, 148, mw-60, 4, gap=13)
     s.chip(30, 216, 58, "#tag"); s.chip(96, 216, 50, "#tag")
-    s.t(30, 258, "like 12   reply 3", 10.5, MUT)
+    s.t(30, 258, "like 12   comment 3", 10.5, MUT)
     s.r(14, 296, mw-28, 72, fill="#FBFAF8", stroke=LINE, rx=10)
-    s.t(28, 316, "Add a reply", 10.5, MUT); s.lines(28, 330, mw-80, 1, gap=12)
-    s.btn(mw-100, 340, 72, 22, "Reply")
+    s.t(28, 316, "Add a comment", 10.5, MUT); s.lines(28, 330, mw-80, 1, gap=12)
+    s.btn(mw-110, 340, 84, 22, "Comment")
     y = 382
     for i in range(3):
         s.r(14, y, mw-28, 70, fill="#FFF", stroke=LINE, rx=10)
@@ -279,20 +329,21 @@ def reset_mobile():
     s.btn(26, 460, mw-52, 36, "Save password")
     return s.save()
 
-# ============ 6. Profile ============
+# ============ 6. Profile (public page /u/username) ============
 def profile_desktop():
     s = S(D, M, "profile-desktop", "Profile - desktop")
     desk_nav(s)
     s.r(260, 84, 640, 130, fill="#FFF", stroke=LINE, rx=10)
     s.avatar(306, 130, 26)
     s.t(352, 122, "@username", 16, INK, True)
-    s.t(352, 144, "joined Nov 2026", 10.5, MUT)
-    s.t(352, 166, "42 posts    12 followers    9 following", 11.5, INK)
-    s.btn(760, 108, 110, 32, "Follow", "primary"); s.btn(760, 146, 110, 32, "Settings", "ghost")
-    s.r(260, 226, 300, 30, fill="none", rx=6, dash="4 3"); s.t(410, 245, "Followers / Following lists", 10.5, MUT, False, "middle")
-    y = 272
+    s.t(352, 146, "12 followers      9 following", 11.5, ACC, True)
+    s.lbl(352, 166, "the two numbers link to the followers / following lists")
+    s.btn(760, 108, 110, 32, "Follow", "primary")
+    s.lbl(760, 160, "visitors only; on your own page the menu says My profile", 9.5, MUT)
+    y = 230
     for h in (120, 120):
         post_card(s, 260, y, 640, h); y += h + 16
+    s.coco(D-70, M-90)
     return s.save()
 
 def profile_mobile():
@@ -300,14 +351,58 @@ def profile_mobile():
     mob_top(s)
     s.r(14, 66, mw-28, 118, fill="#FFF", stroke=LINE, rx=10)
     s.avatar(46, 108, 22)
-    s.t(84, 98, "@username", 14.5, INK, True); s.t(84, 118, "joined Nov 2026", 9.5, MUT)
-    s.t(84, 140, "42 posts   12 followers   9 following", 10.5, INK)
+    s.t(84, 98, "@username", 14.5, INK, True)
+    s.t(84, 122, "12 followers   9 following", 11, ACC, True)
+    s.lbl(84, 142, "tap a number to open the list")
     s.btn(mw-116, 76, 88, 28, "Follow")
     y = 198
     for h in (112, 112):
         post_card(s, 14, y, mw-28, h, mobile=True); y += h + 12
-    mob_tabs(s, 4)
+    mob_tabs(s, 0)
     return s.save()
+
+# ============ 6b. My posts (route /me) - NEW screen ============
+def myposts_desktop():
+    s = S(D, M, "my-posts-desktop", "My posts - desktop")
+    desk_nav(s, account="My posts")
+    s.r(260, 84, 640, 130, fill="#FFF", stroke=LINE, rx=10)
+    s.avatar(306, 130, 26)
+    s.t(352, 118, "My posts", 16, INK, True)
+    s.t(352, 142, "12 followers      9 following", 11.5, ACC, True)
+    s.t(352, 164, "View my public profile", 11.5, INK, True)
+    s.lbl(560, 142, "numbers link to my follow lists")
+    s.r(260, 226, 640, 118, fill="#FFF", stroke=LINE, rx=10)
+    s.t(280, 252, "New post", 12.5, INK, True)
+    s.lines(280, 270, 560, 1, gap=12)
+    s.t(880, 330, "0 / 280", 10.5, MUT, False, "end")
+    s.btn(800, 314, 80, 30, "Post it")
+    s.lbl(280, 360, "same composer as the timeline - new posts appear below instantly")
+    y = 384
+    for h in (120, 120):
+        post_card(s, 260, y, 640, h, own=True); y += h + 16
+    s.lbl(260, y + 8, "own cards carry edit / delete; the time links to the post page")
+    s.coco(D-70, M-90)
+    return s.save()
+
+def myposts_mobile():
+    s = S(mw, mh, "my-posts-mobile", "My posts - mobile")
+    mob_top(s)
+    s.r(14, 66, mw-28, 96, fill="#FFF", stroke=LINE, rx=10)
+    s.avatar(46, 100, 20)
+    s.t(84, 92, "My posts", 14.5, INK, True)
+    s.t(84, 114, "12 followers   9 following", 10.5, ACC, True)
+    s.t(84, 132, "View my public profile", 10.5, INK, True)
+    s.r(14, 176, mw-28, 96, fill="#FFF", stroke=LINE, rx=10)
+    s.t(28, 196, "New post", 11.5, INK, True)
+    s.lines(28, 210, mw-60, 1, gap=12)
+    s.t(mw-118, 260, "0 / 280", 9.5, MUT, False, "end"); s.btn(mw-108, 240, 80, 26, "Post it")
+    y = 286
+    for h in (108, 108):
+        post_card(s, 14, y, mw-28, h, mobile=True, own=True); y += h + 12
+    s.coco(mw-44, mh-132, 22)
+    mob_tabs(s, 3)
+    return s.save()
+
 # ============ 7. Settings ============
 def settings_desktop():
     s = S(D, M, "settings-desktop", "Settings - desktop")
@@ -338,7 +433,7 @@ def settings_mobile():
     s.field(28, 196, mw-56, 32, "Current"); s.field(28, 244, mw-56, 32, "New")
     s.btn(28, 294, 120, 30, "Send code")
     s.btn(14, 372, 120, 32, "Sign out", "ghost")
-    mob_tabs(s, 4)
+    mob_tabs(s, 3)
     return s.save()
 
 # ============ 8. Moderator panel ============
@@ -372,34 +467,34 @@ def admin_mobile():
     s.r(14, 292, mw-28, 116, fill="#F6F2EE", stroke=LINE, rx=10, dash="5 3")
     s.t(30, 316, "HIDDEN", 9.5, ACC, True); s.lines(30, 330, mw-80, 1, gap=10)
     s.btn(286, 370, 56, 24, "Restore", "ghost")
-    mob_tabs(s, 4)
+    mob_tabs(s, 0)
     return s.save()
 
-# ============ 9. Search / hashtag ============
+# ============ 9. Hashtag page (reached from tag chips / trending) ============
 def tag_desktop():
-    s = S(D, M, "tag-desktop", "Search + hashtag page - desktop")
-    desk_nav(s, "Search")
-    s.field(260, 84, 640, 36, "", "search posts, people, #tags")
+    s = S(D, M, "tag-desktop", "Hashtag page - desktop")
+    desk_nav(s)
     s.r(940, 84, 220, 190, fill="#FFF", stroke=LINE, rx=10)
     s.t(960, 108, "Trending this week", 12.5, INK, True)
     for i in range(5):
         s.t(962, 132 + i*24, f"#{i+1}", 10.5, MUT); s.t(986, 132 + i*24, "#hashtag", 11.5, INK)
-    s.t(260, 156, "#coffee", 22, INK, True)
-    s.t(260, 178, "23 posts this week", 11, MUT)
-    y = 198
+    s.t(260, 110, "< Back via the logo or the Timeline tab", 10.5, MUT)
+    s.t(260, 148, "#coffee", 22, INK, True)
+    s.t(260, 170, "23 posts this week", 11, MUT)
+    y = 190
     for h in (122, 122, 122):
         post_card(s, 260, y, 640, h); y += h + 16
+    s.coco(D-70, M-90)
     return s.save()
 
 def tag_mobile():
-    s = S(mw, mh, "tag-mobile", "Search + hashtag page - mobile")
+    s = S(mw, mh, "tag-mobile", "Hashtag page - mobile")
     mob_top(s)
-    s.field(14, 66, mw-28, 34, "", "search posts, people, #tags")
-    s.t(16, 130, "#coffee", 18, INK, True); s.t(16, 148, "23 posts this week", 10, MUT)
-    y = 164
+    s.t(16, 78, "#coffee", 18, INK, True); s.t(16, 96, "23 posts this week", 10, MUT)
+    y = 112
     for h in (112, 112):
         post_card(s, 14, y, mw-28, h, mobile=True); y += h + 12
-    mob_tabs(s, 1)
+    mob_tabs(s, 0)
     return s.save()
 
 # ============ 10. Notifications ============
@@ -430,7 +525,7 @@ def notif_mobile():
         s.avatar(40, y+27, 11); s.t(60, y+24, k, 11, INK, i < 2); s.t(60, y+38, "1h", 9, MUT)
         if i < 2: s.c(mw-34, y+27, 3.5, fill=ACC, stroke=ACC)
         y += 62
-    mob_tabs(s, 3)
+    mob_tabs(s, 2)
     return s.save()
 
 # ============ 11. Welcome ============
@@ -471,10 +566,10 @@ def follow_desktop():
     s.r(600, 192, 300, 34, fill="none", rx=8); s.t(750, 214, "Following", 12, MUT, False, "middle")
     y = 244
     for i in range(4):
-        s.r(260, y, 640, 60, fill="#FFF", stroke=LINE, rx=10)
-        s.avatar(292, y+30, 13); s.t(320, y+26, "@follower", 12, INK, True); s.t(320, y+42, "joined Oct 2026", 9.5, MUT)
-        s.btn(790, y+15, 90, 30, "Following" if i % 2 else "Follow", "ghost" if i % 2 else "primary")
-        y += 70
+        s.r(260, y, 640, 56, fill="#FFF", stroke=LINE, rx=10)
+        s.avatar(292, y+28, 13); s.t(320, y+33, "@follower", 12.5, ACC, True)
+        s.t(860, y+33, "tap to walk the graph", 9.5, MUT, False, "end")
+        y += 66
     return s.save()
 
 def follow_mobile():
@@ -486,16 +581,16 @@ def follow_mobile():
     s.r(22+(mw-36)//2, 152, (mw-36)//2, 30, fill="none", rx=8); s.t(22+3*(mw-36)//4, 171, "Following", 11, MUT, False, "middle")
     y = 196
     for i in range(4):
-        s.r(14, y, mw-28, 54, fill="#FFF", stroke=LINE, rx=10)
-        s.avatar(40, y+27, 12); s.t(62, y+24, "@follower", 11.5, INK, True); s.t(62, y+38, "joined Oct", 9, MUT)
-        s.btn(mw-112, y+13, 74, 28, "Following" if i % 2 else "Follow", "ghost" if i % 2 else "primary")
-        y += 62
-    mob_tabs(s, 4)
+        s.r(14, y, mw-28, 50, fill="#FFF", stroke=LINE, rx=10)
+        s.avatar(40, y+25, 12); s.t(62, y+30, "@follower", 12, ACC, True)
+        y += 58
+    mob_tabs(s, 0)
     return s.save()
 
 names = []
 for fn in [timeline_desktop, timeline_mobile, post_desktop, post_mobile, auth_desktop, auth_mobile,
            verify_desktop, verify_mobile, reset_desktop, reset_mobile, profile_desktop, profile_mobile,
+           myposts_desktop, myposts_mobile,
            settings_desktop, settings_mobile, admin_desktop, admin_mobile, tag_desktop, tag_mobile,
            notif_desktop, notif_mobile, welcome_desktop, welcome_mobile, follow_desktop, follow_mobile]:
     names.append(fn())
