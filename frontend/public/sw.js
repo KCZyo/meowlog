@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v30'; // v30: profile links (My profile in account menu, stats on My posts) + Open link on every card // v26: Mochi's Corner (/cats) removed by request - caches and precache entry dropped; v21: editor testid + Vitest suite
+const VERSION = 'meowlog-v31'; // v31: My posts gets the post composer (create from your own page); per-card Open link reverted by owner
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

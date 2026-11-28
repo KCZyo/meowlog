@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import styled from '@emotion/styled';
+import Composer from '../components/Composer.jsx';
 import PostList from '../components/PostList.jsx';
 import StatusMessage from '../components/StatusMessage.jsx';
 import Avatar from '../components/Avatar.jsx';
@@ -65,6 +66,10 @@ export default function MePage({ user, sessionLoaded }) {
     };
   }, [user]);
 
+  function postCreated(post) {
+    setPosts((current) => [post, ...(current ?? [])]);
+  }
+
   if (!sessionLoaded) {
     return (
       <section>
@@ -99,12 +104,17 @@ export default function MePage({ user, sessionLoaded }) {
           </span>
         </Stats>
       )}
-      <p>These are the posts you can edit or delete - the same ones on the timeline. Tap a post's time to open it with its comments.</p>
+      <p>These are the posts you can edit or delete - the same ones on the timeline.</p>
+
+      {/* Posting from your own page: the same composer as the timeline, so
+          "My posts" is a complete home for your own content - create here,
+          edit/delete below. */}
+      <Composer onCreated={postCreated} />
 
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
       {!error && posts === null && <StatusMessage variant="loading">Loading your posts…</StatusMessage>}
       {!error && posts !== null && posts.length === 0 && (
-        <StatusMessage variant="empty">You have not posted anything yet. The composer on the timeline is the place to start.</StatusMessage>
+        <StatusMessage variant="empty">You have not posted anything yet. Use the composer above to write your first post.</StatusMessage>
       )}
       {!error && posts !== null && posts.length > 0 && (
         <PostList
