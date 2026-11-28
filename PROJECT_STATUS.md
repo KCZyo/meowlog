@@ -17,7 +17,7 @@ Part 1 - Design for an interactive application (submit before 14 Jan 2027, 16:00
 Part 2 - Implementation + demonstration (due 21 Jan 2027, 16:00)
 - Working deployed application (already live ahead of plan).
 - ~15-minute demonstration video (0-5 min app demo mobile-first + responsive
-  desktop; 5-15 min key-code walkthrough). Script: DEMO_SCRIPT.md (issue #21).
+  desktop; 5-15 min key-code walkthrough). Script: DEMO_SCRIPT.md (Cantonese) + DEMO_SCRIPT_EN.md (English), issue #21.
 - Submission archives: frontend zip (no node_modules), backend zip (no config*.php),
   final live-URL smoke on 2027-01-20 (issue #22; zips already built - see 4).
 
