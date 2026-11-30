@@ -5,11 +5,15 @@
 // then shows whatever the API answers. The typed text is never cleared by an error.
 // =====================================================================================
 
+// Two-factor accounts (v10) add a second step: the password only starts the flow, the
+// session opens after the e-mailed 6-digit code is redeemed through verifyTwoFactor.
+// =====================================================================================
+
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import styled from '@emotion/styled';
 import StatusMessage from './StatusMessage.jsx';
-import { login } from '../api.js';
+import { login, verifyTwoFactor } from '../api.js';
 
 const Fields = styled.div`
   display: grid;
@@ -53,9 +57,14 @@ const Go = styled.button`
 export default function SignInForm({ onSignedIn }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [twoFactorStep, setTwoFactorStep] = useState(false);
+  const [note, setNote] = useState('');
   const [problems, setProblems] = useState([]);
   const [busy, setBusy] = useState(false);
 
+  // Step 1: password. A two-factor account answers twoFactorRequired instead of a
+  // session; everything else behaves exactly as before.
   async function submit(event) {
     event.preventDefault();
     const found = [];
@@ -70,12 +79,101 @@ export default function SignInForm({ onSignedIn }) {
     setBusy(true);
     try {
       const result = await login(email, password);
+      if (result.twoFactorRequired === true) {
+        setTwoFactorStep(true);
+        setNote(result.message || 'A 6-digit sign-in code is on its way to your address.');
+      } else {
+        onSignedIn(result.user);
+      }
+    } catch (problem) {
+      setProblems([problem.message]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Step 2: the 6-digit code. Wrong codes keep the typed digits (same rule as step 1).
+  async function submitCode(event) {
+    event.preventDefault();
+    if (!/^\d{6}$/.test(code)) {
+      setProblems(['Enter the 6-digit code from the e-mail.']);
+      return;
+    }
+    setProblems([]);
+    setBusy(true);
+    try {
+      const result = await verifyTwoFactor(email, code);
       onSignedIn(result.user);
     } catch (problem) {
       setProblems([problem.message]);
     } finally {
       setBusy(false);
     }
+  }
+
+  // "Send a new code" simply runs the password step again: the server replaces the
+  // older code with the fresh one (and its own resend limit stops mail-bombing).
+  async function resendSignInCode() {
+    setProblems([]);
+    setBusy(true);
+    try {
+      const result = await login(email, password);
+      setNote(result.message || 'A fresh 6-digit code is on its way.');
+      setCode('');
+    } catch (problem) {
+      setProblems([problem.message]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (twoFactorStep) {
+    return (
+      <form onSubmit={submitCode}>
+        {problems.length > 0 && (
+          <StatusMessage variant="error">
+            <ul>
+              {problems.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+          </StatusMessage>
+        )}
+        {note && <StatusMessage variant="info">{note}</StatusMessage>}
+
+        <Fields>
+          <Label>
+            6-digit sign-in code
+            <Input
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="from the e-mail"
+              required
+            />
+          </Label>
+        </Fields>
+
+        <Go type="submit" disabled={busy}>
+          {busy ? 'Checking…' : 'Verify code'}
+        </Go>{' '}
+        <Go
+          type="button"
+          onClick={resendSignInCode}
+          disabled={busy}
+          style={{ background: 'var(--meow-surface)', color: 'var(--meow-primary)' }}
+        >
+          Send a new code
+        </Go>
+
+        <p>
+          <button type="button" onClick={() => { setTwoFactorStep(false); setCode(''); setProblems([]); }}>
+            Back to password sign-in
+          </button>
+        </p>
+      </form>
+    );
   }
 
   return (

@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import styled from '@emotion/styled';
 import StatusMessage from '../components/StatusMessage.jsx';
-import { changePassword, sendPasswordCode } from '../api.js';
+import { changePassword, sendPasswordCode, setTwoFactor } from '../api.js';
 
 const Fields = styled.div`
   display: grid;
@@ -62,6 +62,29 @@ export default function SettingsPage({ user, sessionLoaded }) {
   const [done, setDone] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  // The two-factor switch mirrors the server flag (session GET carries twoFactor);
+  // accounts seeded before migrate-v10 start off, every new signup starts on.
+  const [twoFactor, setTwoFactorOn] = useState(Boolean(user && user.twoFactor));
+  const [twoFactorDone, setTwoFactorDone] = useState('');
+
+  async function toggleTwoFactor() {
+    setProblems([]);
+    setTwoFactorDone('');
+    setBusy(true);
+    try {
+      const result = await setTwoFactor(!twoFactor);
+      setTwoFactorOn(Boolean(result.twoFactor));
+      setTwoFactorDone(
+        result.twoFactor
+          ? 'Two-factor sign-in is ON. Your next sign-in will need your password plus a 6-digit code from your e-mail.'
+          : 'Two-factor sign-in is OFF. Sign-in is back to password only - anyone with the password gets in, so switching it back on is the safer choice.',
+      );
+    } catch (problem) {
+      setProblems([problem.message]);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function askForCode() {
     setProblems([]);
@@ -136,6 +159,17 @@ export default function SettingsPage({ user, sessionLoaded }) {
       <p>
         Signed in as <strong>@{user.username}</strong>.
       </p>
+
+      <h2>Two-factor sign-in</h2>
+      {twoFactorDone && <StatusMessage variant="info">{twoFactorDone}</StatusMessage>}
+      <p>
+        {twoFactor
+          ? 'Two-factor sign-in is ON for this account: signing in needs the password AND a 6-digit code e-mailed to you. A stolen password alone would not open the account.'
+          : 'Two-factor sign-in is OFF for this account: the password alone opens it. Newly created accounts start with it ON; accounts from before it existed (and the demo accounts, whose mailboxes are fake) start OFF and can switch it on here.'}
+      </p>
+      <Go type="button" onClick={toggleTwoFactor} disabled={busy}>
+        {busy ? 'Working…' : twoFactor ? 'Turn two-factor OFF' : 'Turn two-factor ON 🔑'}
+      </Go>
 
       <h2>Change password</h2>
       {problems.length > 0 && (

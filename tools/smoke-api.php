@@ -12,7 +12,9 @@
  *
  * What it proves, in order: the session handshake, the CSRF rule, the register/login
  * validation rules, the e-mail confirmation code that opens a new account (against the
- * spy in tools/smtp-spy.php), the 280-character limit counting emoji as one, post
+ * spy in tools/smtp-spy.php), the two-factor sign-in step that every fresh account gets
+ * by default since migrate-v10 (code by mail, wrong code, right code, spent code, the
+ * /settings switch), the 280-character limit counting emoji as one, post
  * create/read/update/delete, the ownership rule (403 for somebody else's post, 404 for a
  * deleted one), what a public profile exposes, the password change on /settings (current
  * password AND an e-mailed code), the error shapes and the safety headers, timeline
@@ -312,9 +314,50 @@ $spentRow = db()->prepare('SELECT COUNT(1) AS n FROM email_verifications WHERE p
 $spentRow->execute([':p' => 'signup']);
 check('No signup code row survives a redemption', (int) ($spentRow->fetch()['n'] ?? -1) === 0);
 
+// v10: a fresh account defaults to two-factor sign-in, so this password step now
+// answers with a code request instead of a session. The whole second step is proven
+// right here: mail via the spy, a wrong code, the right code, and a spent code.
+// (The signup redemption just auto-signed the tester in - that was the point there.
+// Step away from that session first so these checks start from signed-out ground.
+// logout hands back no token (the old session is gone), so a signed-out GET session
+// follows - exactly what the front-end's token refresh does after signing out.)
+[$status] = $api->call('POST', 'logout', null);
+check('Signing out of the signup auto-login works', $status === 200, "status {$status}");
+[$status, $session] = $api->call('GET', 'session');
+check('Signed-out ground: nobody is signed in and a fresh token is handed out',
+    $status === 200 && array_key_exists('user', $session) && $session['user'] === null && strlen((string) ($session['csrfToken'] ?? '')) === 64);
+
 [$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
-check('After confirming, signing in works', $status === 200 && ($body['user']['username'] ?? '') === $tester, "status {$status}");
+check('A fresh account: the password step asks for a sign-in code', $status === 200 && ($body['twoFactorRequired'] ?? false) === true && !isset($body['user']), "status {$status}");
+
+[$status, $session] = $api->call('GET', 'session');
+check('The password step alone does NOT open a session', $status === 200 && array_key_exists('user', $session) && $session['user'] === null);
+
+$loginMail = readSpyMail($spyPipes);
+preg_match('/verification code: (\d{6})/', $loginMail, $tfMatch);
+check('A sign-in code e-mail reaches the spy', isset($tfMatch[1]), '');
+
+$wrongCode = $tfMatch[1] === '000000' ? '111111' : '000000';
+[$status] = $api->call('POST', 'two-factor/verify', ['email' => $email, 'code' => $wrongCode]);
+check('A wrong sign-in code is refused (403)', $status === 403, "status {$status}");
+[$status, $session] = $api->call('GET', 'session');
+check('A wrong code does not sign in', $status === 200 && array_key_exists('user', $session) && $session['user'] === null);
+
+[$status, $body] = $api->call('POST', 'two-factor/verify', ['email' => $email, 'code' => $tfMatch[1] ?? '000000']);
+check('The right sign-in code opens the session', $status === 200 && ($body['user']['username'] ?? '') === $tester && ($body['user']['twoFactor'] ?? false) === true, "status {$status}");
 check('The session id is replaced at sign-in', $api->sessionId() !== '');
+
+[$status] = $api->call('POST', 'two-factor/verify', ['email' => $email, 'code' => $tfMatch[1] ?? '000000']);
+check('The used sign-in code cannot be redeemed twice', $status === 403, "status {$status}");
+
+[$status] = $api->call('POST', 'two-factor', ['enabled' => 'maybe']);
+check('A muddled switch request is refused (400)', $status === 400, "status {$status}");
+
+// Switch this account back to one-step so the rest of the suite exercises the
+// password-only path unchanged; the demo accounts (two_factor = 0) prove it never
+// regressed, and the switch itself is proven here in both directions.
+[$status, $body] = $api->call('POST', 'two-factor', ['enabled' => false]);
+check('The signed-in account can switch two-factor off', $status === 200 && ($body['twoFactor'] ?? null) === false, "status {$status}");
 
 [$status, $body] = $api->call('POST', 'register', ['username' => $tester, 'email' => 'other-' . $email, 'password' => $password]);
 check('The same username cannot be registered twice', $status === 400);
@@ -384,7 +427,7 @@ $api->asFreshVisitor();
 check('A second pending account is created for the ownership test', $status === 200 && ($body['pending'] ?? false) === true, "status {$status} " . ($body['error'] ?? ''));
 readSpyMail($spyPipes); // its signup code - the confirmation flow itself is proven above,
 // so this account is switched on straight through the database instead.
-db()->prepare('UPDATE users SET email_verified = 1 WHERE username = :u')->execute([':u' => $rival]);
+db()->prepare('UPDATE users SET email_verified = 1, two_factor = 0 WHERE username = :u')->execute([':u' => $rival]);
 [$status, $body] = $api->call('POST', 'login', ['email' => $rival . '@example.com', 'password' => $password]);
 check('The confirmed rival signs in', $status === 200, "status {$status}");
 
@@ -414,7 +457,7 @@ check('A visitor cannot open the admin list (401)', $status === 401, "status {$s
 [$status, $body] = $api->call('POST', 'register', ['username' => 'smoke_admin_' . $tag, 'email' => 'smoke-admin-' . $email, 'password' => $password]);
 check('Registering is pending like any other signup', $status === 200 && ($body['pending'] ?? false) === true, "status {$status}");
 readSpyMail($spyPipes);
-db()->prepare('UPDATE users SET email_verified = 1 WHERE username = :u')->execute([':u' => 'smoke_admin_' . $tag]);
+db()->prepare('UPDATE users SET email_verified = 1, two_factor = 0 WHERE username = :u')->execute([':u' => 'smoke_admin_' . $tag]);
 [$status, $body] = $api->call('POST', 'login', ['email' => 'smoke-admin-' . $email, 'password' => $password]);
 check('Signing in never grants the admin role', $status === 200 && ($body['user']['role'] ?? '') === 'user', "status {$status}");
 
@@ -951,12 +994,20 @@ $rivalApi->call('POST', 'posts', ['content' => 'Trend three #hotWeek #coldWeek']
 
 [$status, $body] = $api->call('GET', 'trending');
 $counts = [];
+$ordered = [];
 foreach ($body['tags'] ?? [] as $row) {
     $counts[$row['tag']] = (int) $row['uses'];
+    $ordered[] = [$row['tag'], (int) $row['uses']];
 }
 check('trending counts one tag across posts from two accounts', ($counts['hotweek'] ?? 0) === 3, json_encode($counts));
-check('trending ranks by uses then name', ($counts['hotweek'] ?? 0) >= ($counts['warmweek'] ?? -1)
-    && ($counts['warmweek'] ?? 0) >= ($counts['coldweek'] ?? -1), json_encode($counts));
+// The answer is a top-N list, so a busy database can push the weakest test tag off it.
+// What the check really wants is that the list itself comes back ordered: uses first,
+// then the tag name to break a tie - which no amount of seed data can excuse.
+$expected = $ordered;
+usort($expected, function ($a, $b) {
+    return $b[1] <=> $a[1] ?: strcmp($a[0], $b[0]);
+});
+check('trending ranks by uses then name', $ordered === $expected, json_encode($counts));
 
 [$status, $body] = $api->call('POST', 'posts', ['content' => 'This will be moderated #sotag']);
 $sotagId = (int) ($body['post']['id'] ?? 0);

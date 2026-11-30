@@ -27,8 +27,10 @@ db/
   schema-local.sql        tables for the local XAMPP/MariaDB database
   schema-nuwebspace.sql   the same tables without CREATE DATABASE/USE, for phpMyAdmin
   migrate-v2-admin.sql    one-off ALTERs that bring an older database up to the admin version
-  migrate-v3..v8.sql      later one-off migrations (engagement, reset tokens, e-mail codes, hashtags, assist throttle)
+  migrate-v3..v10.sql     later one-off migrations (engagement, reset tokens, e-mail codes, hashtags, assist throttle)
   seed-demo.sql           four demo accounts and eight demo posts
+  seed-social-demo.sql    the follow graph, tags, mentions, notifications and
+                          recent posts that make those features visible
 frontend/
   index.html            the shell: title, theme colour, manifest, icons
   public/               manifest.webmanifest, sw.js, offline.html, pwa-icons/
@@ -146,7 +148,7 @@ into the admin role, which is the point of the exercise.
 | `/notifications` | The bell's inbox: mention, like, comment and follow events (sign-in only; opening the page marks them read) |
 | `/u/:username/followers` and `/u/:username/following` | The follow graph of any account |
 | `/p/:id/edit` | Edit form (only the author; a visitor is invited to sign in, a signed-in non-author is told why not) |
-| `/settings` | Change password (an anonymous visitor is sent to `/signin`) |
+| `/settings` | Two-factor switch + change password (an anonymous visitor is sent to `/signin`) |
 | `/admin` | Moderation panel - opens only for the moderator account |
 | anything else | Not-found page, offering both the timeline and the front page |
 
@@ -167,13 +169,15 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | --- | --- | --- | --- |
 | `session` | GET | no | who is signed in (including the role), plus the CSRF token |
 | `register` | POST | no | username 3-30 chars, valid email, password 8+; signs the newcomer in; always role `user` |
-| `login` | POST | no | failure always says `Invalid email or password.` |
+| `login` | POST | no | failure always says `Invalid email or password.`; accounts with two-factor ON answer `twoFactorRequired` plus a mailed code instead of a session |
 | `logout` | POST | yes | destroys the session server-side |
 | `password` | POST | yes | the current password has to verify, then the session id is replaced |
 | `password/forgot` | POST | no | e-mails a one-hour reset link; the answer is identical for known and unknown addresses; three requests per address per 15 minutes |
 | `password/reset` | POST | no | redeems the token from the link; the row is deleted the moment it is used |
 | `register` + `email/verify` | POST | no | register e-mails a 6-digit code and leaves the account pending; login answers 403 until the code opens it |
 | `email/resend` | POST | no | a fresh signup code, same throttle shape as the rest |
+| `two-factor/verify` | POST | no | redeems the 6-digit sign-in code; only then does the session open |
+| `two-factor` | POST | yes | the /settings switch: flip two-factor sign-in on or off |
 | `password/send-code` | POST | yes | the 6-digit code that unlocks a change on /settings |
 | `posts` | GET | no | up to 50 newest **visible** posts, `ORDER BY created_at DESC, id DESC` |
 | `posts` | POST | yes | 1-280 code points, each emoji counting once |

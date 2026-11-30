@@ -28,6 +28,8 @@
  *   POST   api/index.php?meowlog_route=password/reset     -> redeem link + new password
  *   POST   api/index.php?meowlog_route=email/verify       -> 6-digit signup code opens the account
  *   POST   api/index.php?meowlog_route=email/resend       -> fresh signup code
+ *   POST   api/index.php?meowlog_route=two-factor/verify  -> 6-digit sign-in code opens a 2FA session
+ *   POST   api/index.php?meowlog_route=two-factor         -> the /settings two-factor switch (signed in)
  *   POST   api/index.php?meowlog_route=password/send-code -> code that unlocks a password change
  *   POST   api/index.php?meowlog_route=assist             -> MeowAssist: shorten / summarise / help chat
  *   POST   api/index.php?meowlog_route=posts/12/like      -> like
@@ -132,6 +134,11 @@ function route_requires_login(string $method, array $segments): bool
     }
     if ($resource === 'email' && $method === 'POST') {
         return false; // verify/resend are public: the account is not signed in yet
+    }
+    if ($resource === 'two-factor' && $method === 'POST') {
+        // two-factor/verify is public (the session does not exist until the code hits);
+        // the bare two-factor route is the /settings switch and needs a session.
+        return ($segments[1] ?? null) !== 'verify';
     }
     if ($resource === 'admin' && $method !== 'GET') {
         return true;
@@ -247,6 +254,18 @@ function dispatch(string $method, array $segments, array $body): array
                 return handle_email_resend($body);
             }
             throw new ApiException('Unknown API route.', 404);
+
+        case 'two-factor':
+            require_method($method, ['POST']);
+            // two-factor/verify -> redeem the 6-digit sign-in code (opens the session)
+            // two-factor        -> flip the switch for the signed-in account (/settings)
+            if ($argument === 'verify') {
+                return handle_two_factor_verify($body);
+            }
+            if ($argument !== null) {
+                throw new ApiException('Unknown API route.', 404);
+            }
+            return handle_two_factor_settings($body);
 
         case 'posts':
             if ($argument === null) {

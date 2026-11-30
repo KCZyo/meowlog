@@ -24,7 +24,7 @@ function handle_session(): array
         return ['user' => null, 'csrfToken' => csrf_token(), 'assistAvailable' => $assistAvailable];
     }
 
-    $statement = db()->prepare('SELECT id, username, role FROM users WHERE id = :id LIMIT 1');
+    $statement = db()->prepare('SELECT id, username, role, two_factor FROM users WHERE id = :id LIMIT 1');
     $statement->execute([':id' => $userId]);
     $user = $statement->fetch();
 
@@ -37,6 +37,7 @@ function handle_session(): array
             'id' => (int) $user['id'],
             'username' => $user['username'],
             'role' => (string) $user['role'],
+            'twoFactor' => (int) ($user['two_factor'] ?? 0) === 1,
         ],
         'csrfToken' => csrf_token(),
         'assistAvailable' => $assistAvailable,

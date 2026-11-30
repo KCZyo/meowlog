@@ -147,7 +147,7 @@ function handle_login(array $body): array
         throw new ApiException('Please fill in both your email address and your password.', 400);
     }
 
-    $statement = db()->prepare('SELECT id, username, password_hash, role, email_verified FROM users WHERE email = :email LIMIT 1');
+    $statement = db()->prepare('SELECT id, username, password_hash, role, email_verified, two_factor FROM users WHERE email = :email LIMIT 1');
     $statement->execute([':email' => $email]);
     $user = $statement->fetch();
 
@@ -167,6 +167,32 @@ function handle_login(array $body): array
     }
 
     clear_login_failures($email);
+
+    // Two-factor accounts (migrate-v10): the password is only the first door. A fresh
+    // 6-digit code goes to the account's own mailbox - same hashed-code machinery as
+    // signup/change codes, stored with purpose 'login' - and the session opens only
+    // after handle_two_factor_verify redeems it. A stolen password therefore buys an
+    // attacker nothing they can use without also reading the mailbox.
+    if ((int) ($user['two_factor'] ?? 0) === 1) {
+        if (!mail_configured()) {
+            // Fail closed and honestly: without e-mail the second factor cannot be
+            // delivered, so a two-factor account must not silently fall back to
+            // password-only.
+            throw new ApiException('Two-factor sign-in needs the verification e-mail, which is not switched on on this server. Please ask a moderator.', 503);
+        }
+        if (recent_verify_sends((int) $user['id']) >= VERIFY_MAX_SENDS) {
+            throw new ApiException('Too many sign-in codes requested for this account. Please wait about 15 minutes.', 429);
+        }
+        if (!create_and_send_verify_code((int) $user['id'], $email, 'login')) {
+            throw new ApiException('The sign-in code e-mail could not be sent right now. Please try again later.', 502);
+        }
+        return [
+            'twoFactorRequired' => true,
+            'email' => $email,
+            'message' => 'This account uses two-factor sign-in: a 6-digit code is on its way to ' . $email . '. Enter it below to finish signing in (it stays valid for 15 minutes).',
+        ];
+    }
+
     start_user_session((int) $user['id']);
 
     return [
@@ -174,6 +200,7 @@ function handle_login(array $body): array
             'id' => (int) $user['id'],
             'username' => $user['username'],
             'role' => (string) $user['role'],
+            'twoFactor' => (int) ($user['two_factor'] ?? 0) === 1,
         ],
         'csrfToken' => csrf_token(),
     ];
@@ -255,9 +282,13 @@ function create_and_send_verify_code(int $userId, string $email, string $purpose
         ? "Welcome to MeowLog! Finish opening your account by entering this\nverification code in the app - it stays valid for 15 minutes:\n\n"
           . "    " . $code . "\n\n"
           . "If you did not sign up for MeowLog, nothing needs doing - the code simply\nexpires and the account never becomes usable."
-        : "You asked to change your MeowLog password. To confirm it is really you,\nenter this code on the settings page - it stays valid for 15 minutes:\n\n"
-          . "    " . $code . "\n\n"
-          . "If you did not ask to change your password, change it anyway and check\nnothing looks odd: the code itself does nothing on its own.";
+        : ($purpose === 'login'
+            ? "You signed in to MeowLog with your password. This account uses\ntwo-factor sign-in, so enter this code to finish - it stays valid for 15 minutes:\n\n"
+              . "    " . $code . "\n\n"
+              . "If you did not try to sign in, someone knows your password: change it\nstraight away - this code signs nobody in on its own."
+            : "You asked to change your MeowLog password. To confirm it is really you,\nenter this code on the settings page - it stays valid for 15 minutes:\n\n"
+              . "    " . $code . "\n\n"
+              . "If you did not ask to change your password, change it anyway and check\nnothing looks odd: the code itself does nothing on its own.");
 
     return send_mail($email, 'MeowLog verification code: ' . $code, "Hi,\n\n" . $what . "\n\n-- the MeowLog cats \xF0\x9F\x90\x88");
 }
@@ -356,6 +387,92 @@ function handle_email_resend(array $body): array
         throw new ApiException('The verification e-mail could not be sent right now. Please try again later.', 502);
     }
     return ['ok' => true, 'message' => $sentence];
+}
+
+// --- two-factor sign-in (migrate-v10) --------------------------------------------------
+// New accounts sign in with password AND a 6-digit code e-mailed to the account's own
+// address. Everything code-shaped in this project follows the same rules and 2FA is no
+// exception: only sha256(code) is stored (purpose 'login' in email_verifications, so
+// the one-active-code-per-user rule and the resend-replaces-old logic come for free),
+// codes expire with VERIFY_CODE_LIFETIME, wrong guesses are counted per user per window
+// (verify_attempts) and a redeemed row is deleted immediately. The login answer that
+// starts the flow never opens a session: handle_two_factor_verify is the door.
+// A fresh signup's auto-login (handle_email_verify) deliberately skips this step: the
+// visitor has just typed the password AND redeemed the mailbox code minutes earlier,
+// which is already both factors inside one flow.
+
+/**
+ * POST two-factor/verify {email, code}: redeems the sign-in code and only then opens
+ * the session. Answers exactly like a wrong signup code on every failure path, so the
+ * endpoint never confirms which addresses exist or which codes were close.
+ */
+function handle_two_factor_verify(array $body): array
+{
+    $email = strtolower(trim(body_string($body, 'email')));
+    $code = trim(body_string($body, 'code'));
+
+    if ($email === '' || !preg_match('/^\d{6}$/', $code)) {
+        throw new ApiException('Enter the 6-digit sign-in code from the e-mail.', 400);
+    }
+
+    $statement = db()->prepare('SELECT id, username, role, two_factor FROM users WHERE email = :email LIMIT 1');
+    $statement->execute([':email' => $email]);
+    $user = $statement->fetch();
+    if ($user === false || (int) $user['two_factor'] !== 1) {
+        // Same answer as a wrong code (and an account that switched 2FA off mid-flow
+        // simply re-signs in with its password instead).
+        throw new ApiException('That sign-in code is not valid. It may have been mistyped, used already or expired - sign in again to get a new one.', 403);
+    }
+    $userId = (int) $user['id'];
+
+    if (recent_verify_failures($userId) >= VERIFY_MAX_WRONG) {
+        throw new ApiException('Too many wrong codes for this account. Sign in again after about 15 minutes to get a fresh code.', 429);
+    }
+
+    if (!redeem_verify_code($userId, 'login', $code)) {
+        record_verify_failure($userId);
+        throw new ApiException('That sign-in code is not valid. It may have been mistyped, used already or expired - sign in again to get a new one.', 403);
+    }
+    clear_verify_failures($userId);
+
+    start_user_session($userId);
+
+    return [
+        'user' => [
+            'id' => $userId,
+            'username' => (string) $user['username'],
+            'role' => (string) $user['role'],
+            'twoFactor' => true,
+        ],
+        'csrfToken' => csrf_token(),
+        'message' => 'Second factor accepted - welcome back!',
+    ];
+}
+
+/**
+ * POST two-factor {enabled}: the /settings switch. Signed in. Turning the factor ON
+ * takes effect at the next sign-in; turning it OFF needs a live session, i.e. the
+ * password plus (for a 2FA account) the code that already unlocked this session -
+ * disabling is never possible from a stolen password alone on a fresh login attempt.
+ */
+function handle_two_factor_settings(array $body): array
+{
+    $userId = require_login();
+    // The front-end sends a JSON boolean; body_string would read it as '' and answer
+    // 400, so accept the real boolean first and only then try string spellings.
+    $raw = $body['enabled'] ?? null;
+    $enabled = is_bool($raw) ? $raw : filter_var(body_string($body, 'enabled'), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+    if ($enabled === null) {
+        throw new ApiException('Tell us clearly whether two-factor sign-in should be on or off.', 400);
+    }
+    if ($enabled && !mail_configured()) {
+        throw new ApiException('Two-factor sign-in needs the verification e-mail, which is not switched on on this server.', 503);
+    }
+
+    db()->prepare('UPDATE users SET two_factor = :flag WHERE id = :id')
+        ->execute([':flag' => $enabled ? 1 : 0, ':id' => $userId]);
+
+    return ['ok' => true, 'twoFactor' => $enabled];
 }
 
 /** POST password/send-code: the code that unlocks a change on /settings. Signed in. */

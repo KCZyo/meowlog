@@ -118,6 +118,19 @@ export function resendCode(email) {
 }
 
 /**
+ * Two-factor sign-in (v10): login() answering { twoFactorRequired: true } means a
+ * 6-digit code is on its way; this redeems it and only then opens the session.
+ */
+export function verifyTwoFactor(email, code) {
+  return send('two-factor/verify', { method: 'POST', body: { email, code } });
+}
+
+/** The /settings switch: flips two-factor sign-in for the signed-in account. */
+export function setTwoFactor(enabled) {
+  return send('two-factor', { method: 'POST', body: { enabled } });
+}
+
+/**
  * One page of the timeline. Passing { before, beforeId } asks for the page older
  * than that post (the cursor), which is how "Older posts" works; passing q runs
  * a search instead. hasOlder tells the page whether another cursor page exists.

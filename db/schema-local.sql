@@ -35,6 +35,11 @@ CREATE TABLE users (
   -- 0 until the visitor redeems the 6-digit code e-mailed at signup (migrate-v6);
   -- the demo seed sets 1 so the sample accounts can be explored straight away.
   email_verified TINYINT(1) NOT NULL DEFAULT 0,
+  -- two-factor sign-in (migrate-v10): DEFAULT 1 so every freshly registered account
+  -- needs a password AND an e-mailed 6-digit code. Accounts that existed before the
+  -- migration are explicitly set to 0 (migrate-v10) and can opt in on /settings;
+  -- the demo seed sets 0 so the sample accounts stay one-step.
+  two_factor TINYINT(1) NOT NULL DEFAULT 1,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username),
