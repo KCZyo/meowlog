@@ -1,14 +1,18 @@
 # MeowLog Figma wireframes
 
 Low-fidelity SVG wireframes for Figma import, regenerated from the **shipped app**
-(service worker meowlog-v31, Nov 2026). 26 artboards: 13 screens x desktop 1440x900
+(service worker meowlog-v31; refreshed 2026-11-30 for v10 - the auth screens now
+show the two-factor sign-in step). 26 artboards: 13 screens x desktop 1440x900
 and mobile 390x844.
+
+The two print-ready decks referenced by the Part 1 report are
+`MeowLogWireframes_Desktop.pdf` and `MeowLogWireframes_Mobile.pdf` (13 pages each).
 
 ## Screens
 | Screen | Route | Notes |
 |---|---|---|
 | welcome | / | signed-out gate |
-| auth | /login, /register | register adds username + e-mail code step |
+| auth | /login, /register | register adds username + e-mail code step; two-factor accounts get the same 6-digit code screen after Sign in |
 | verify | (after register) | 6-digit code, auto-login |
 | reset-password | /forgot + link page | |
 | timeline | / | All/Following scope tabs, composer, search, trending, MeowAssist summarise + AI shorten, Coco help corner |
@@ -29,6 +33,12 @@ and mobile 390x844.
 
 ## Files
 - `svg/` - import these into Figma (File > Import, or drag onto a page).
-- `png/` - 1:1 previews rendered with headless Chrome for quick review.
-- `gen_wireframes.py` - edit and re-run `python gen_wireframes.py` to regenerate;
-  re-render PNGs with Playwright/Chrome if needed.
+- `png/` - 1:1 previews rendered from the SVGs for quick review.
+- `MeowLogWireframes_Desktop.pdf` / `MeowLogWireframes_Mobile.pdf` - the submission
+  decks, one page per screen (verify, welcome, auth, follow-lists, moderator,
+  my-posts, notifications, post-detail, profile, reset-password, settings, tag,
+  timeline).
+- `gen_wireframes.py` - edit and re-run `python gen_wireframes.py` to regenerate
+  the SVGs.
+- `build_pdfs.py` - rebuilds the two PDF decks and refreshes `png/` from the SVGs
+  (needs PyMuPDF).

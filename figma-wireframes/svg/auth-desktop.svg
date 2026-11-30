@@ -20,4 +20,5 @@
 <line x1="480.0" y1="486" x2="960.0" y2="486" stroke="#B9AEA4" stroke-width="1.5" stroke-dasharray="4 3"/>
 <text x="720.0" y="512" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#8B8078" text-anchor="middle">register form: unique username + e-mail + password; 6-digit e-mail code follows</text>
 <text x="720.0" y="532" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#8B8078" text-anchor="middle">failed sign-in is throttled after five tries per address</text>
+<text x="720.0" y="552" font-family="Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="400" fill="#8B8078" text-anchor="middle">two-factor accounts: the same 6-digit code screen follows Sign in, then the session opens</text>
 </svg>

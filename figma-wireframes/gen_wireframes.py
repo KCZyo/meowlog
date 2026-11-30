@@ -1,6 +1,7 @@
 """MeowLog wireframe generator (issue #19).
 Low-fidelity grey-box wireframes, mobile 390x844 + desktop 1440x900.
-Regenerated 2026-11-28 to match the shipped app at SW meowlog-v31:
+Regenerated 2026-11-30 to match the shipped app (two-factor sign-in step added;
+previous regeneration 2026-11-28 for SW meowlog-v31):
 - nav: page tabs are Timeline + About only; theme toggle; bell with unread
   badge; one person pill/menu owning My profile / Notifications / My posts /
   Settings / Sign out (My profile = the user's own public page).
@@ -76,7 +77,7 @@ class S:
     def coco(self, cx, cy, rr=26):
         # MeowAssist corner mascot button (Coco), bottom-right of signed-in pages
         self.c(cx, cy, rr, fill=FILL, stroke=ACC, sw=2)
-        self.catmark(cx, cy - rr*0.10, rr*0.40)
+        self.catmark(cx, cy - rr*0.08, rr*0.045)
     def save(self):
         self.p.append("</svg>")
         open(os.path.join(SVGDIR, self.name + ".svg"), "w", encoding="utf-8").write("\n".join(self.p))
@@ -268,6 +269,7 @@ def auth_desktop():
     s.l(cx-240, 486, cx+240, 486, dash="4 3")
     s.t(cx, 512, "register form: unique username + e-mail + password; 6-digit e-mail code follows", 10.5, MUT, False, "middle")
     s.t(cx, 532, "failed sign-in is throttled after five tries per address", 10.5, MUT, False, "middle")
+    s.t(cx, 552, "two-factor accounts: the same 6-digit code screen follows Sign in, then the session opens", 10.5, MUT, False, "middle")
     return s.save()
 
 def auth_mobile():
@@ -280,6 +282,8 @@ def auth_mobile():
     s.t(26, 412, "Forgot password?", 10.5, MUT); s.t(mw-26, 412, "Join the timeline", 10.5, ACC, False, "end")
     s.l(26, 444, mw-26, 444, dash="4 3")
     s.t(mw/2, 468, "one form column; buttons full width", 10, MUT, False, "middle")
+    s.t(mw/2, 486, "two-factor accounts: the 6-digit code", 10, MUT, False, "middle")
+    s.t(mw/2, 500, "screen follows Sign in, then the session opens", 10, MUT, False, "middle")
     return s.save()
 
 # ============ 4. Verify ============

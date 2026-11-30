@@ -1,5 +1,5 @@
 # MeowLog - Project Status & Requirements Map
-Updated: 2026-11-28 (service worker meowlog-v31, GitHub main @ e53b889)
+Updated: 2026-11-30 (v10 two-factor sign-in shipped; wireframe decks re-exported)
 
 ## 1. What the assessment asks for (KV6025 Part 1 + Part 2)
 
@@ -25,7 +25,9 @@ Part 2 - Implementation + demonstration (due 21 Jan 2027, 16:00)
 
 Core
 - Accounts: register (unique username + e-mail + password), 6-digit e-mail code
-  confirmation with auto sign-in, sign-in/out, login throttling (5 tries),
+  confirmation with auto sign-in, sign-in/out (two-factor: new accounts also need
+  a 6-digit sign-in code; the four demo accounts are exempt and can enrol from
+  Settings), login throttling (5 tries),
   forgotten-password reset via 1-hour single-use SMTPS link, password change
   behind another e-mail code.
 - Timeline: single shared feed + Following-only scope tabs; stable ordering
@@ -62,22 +64,28 @@ Experience / platform
 
 ## 3. Quality evidence
 - Vitest component suite: 56 tests, 8 files - green 2026-11-28.
-- API smoke suite (tools/): 223 checks; browser PWA suite: 54 checks - re-run
+- API smoke suite (tools/): 234 checks (incl. 12 two-factor cases); browser PWA
+  suite: 54 checks - re-run
   against live before submission (Part 1 quotes these counts).
 - GitHub Actions CI on every push: PHP lint + npm build + component suite.
 - STRIDE one-page threat model + ZAP/curl probes (issue #18).
 - Lighthouse mobile: 100 across performance/a11y/best-practices/SEO (saved report).
 - Figma wireframe set: 13 screens x desktop 1440x900 + mobile 390x844 (issue #19
   closed; share link in the issue; PDFs + SVG sources in figma-wireframes/).
+  Re-exported 2026-11-30: auth screens annotate the two-factor code step; mascot
+  overflow fixed; build_pdfs.py added for reproducible exports.
 
 ## 4. Submission assets (built 2026-11-28)
 - C:\Users\hung\Desktop\KV6025_Porject\submission\meowlog-frontend.zip (58 files)
 - C:\Users\hung\Desktop\KV6025_Porject\submission\meowlog-backend.zip (16 files;
   config.php/local/nuwebspace/smoke excluded, credential-scanned clean)
 - DEMO_SCRIPT.md (15-min plan, live-site click path, code walkthrough order)
-- Part 1 report: MeowLog_Part1_v9_2026-11-27.docx (body 2192 words, final)
+- Part 1 report: `../MeowLog_Part1_v10_2026-11-30.docx` (whole-doc 2177 words
+  incl. cover, body 2037; limit 2200) - v10 adds the two-factor sign-in feature
+  (sections 2.2/3.3, evidence row 10) and the wireframe-deck reference
 - figma-wireframes/: MeowLogWireframes_Desktop.pdf, MeowLogWireframes_Mobile.pdf,
-  ShareLink_AnyoneCanView.txt, svg/ (26), png/ (26), gen_wireframes.py
+  ShareLink_AnyoneCanView.txt, svg/ (26), png/ (26), gen_wireframes.py,
+  build_pdfs.py
 
 ## 5. Issue board (KCZyo/meowlog)
 Closed: #1-#20, #23-#27, #29, #30 (all build/quality/design work).
