@@ -1,5 +1,7 @@
 """MeowLog wireframe generator (issue #19).
 Low-fidelity grey-box wireframes, mobile 390x844 + desktop 1440x900.
+Regenerated 2026-12-01 (review round: comment cap copy now 50/3-each; settings
+screens gain the two-factor card with the switch-OFF password note).
 Regenerated 2026-11-30 to match the shipped app (two-factor sign-in step added;
 previous regeneration 2026-11-28 for SW meowlog-v31):
 - nav: page tabs are Timeline + About only; theme toggle; bell with unread
@@ -221,7 +223,7 @@ def post_desktop():
     s.t(880, 268, "like 12   comment 3", 11, MUT, False, "end")
     s.l(270, 282, 890, 282)
     s.r(260, 296, 640, 86, fill="#FBFAF8", stroke=LINE, rx=10)
-    s.t(280, 320, "Add a comment (max 280, 20 per post)", 11, MUT)
+    s.t(280, 320, "Add a comment (max 280, 50 per post, 3 each)", 11, MUT)
     s.lines(280, 334, 480, 1, gap=12)
     s.t(880, 368, "0 / 280", 10, MUT, False, "end"); s.btn(790, 352, 90, 26, "Comment")
     y = 400
@@ -419,11 +421,15 @@ def settings_desktop():
     s.field(280, 236, 600, 34, "Current password")
     s.field(280, 286, 600, 34, "New password")
     s.btn(280, 336, 140, 32, "Send code")
-    s.r(260, 400, 640, 90, fill="#FFF", stroke=LINE, rx=10)
-    s.t(280, 428, "Moderator access", 12.5, INK, True)
-    s.t(280, 448, "Admin entry only appears for moderator accounts", 11, MUT)
-    s.btn(800, 414, 100, 30, "Admin", "ghost")
-    s.btn(260, 512, 140, 34, "Sign out", "ghost")
+    s.r(260, 400, 640, 84, fill="#FFF", stroke=LINE, rx=10)
+    s.t(280, 426, "Two-factor sign-in (on by default for new accounts)", 12.5, INK, True)
+    s.t(280, 446, "a 6-digit e-mail code follows the password at sign-in; switching it OFF asks for the current password", 11, MUT)
+    s.btn(792, 412, 88, 30, "On / Off", "ghost")
+    s.r(260, 500, 640, 84, fill="#FFF", stroke=LINE, rx=10)
+    s.t(280, 526, "Moderator access", 12.5, INK, True)
+    s.t(280, 546, "Admin entry only appears for moderator accounts", 11, MUT)
+    s.btn(800, 512, 100, 30, "Admin", "ghost")
+    s.btn(260, 612, 140, 34, "Sign out", "ghost")
     return s.save()
 
 def settings_mobile():
@@ -436,7 +442,12 @@ def settings_mobile():
     s.t(28, 182, "Change password", 12, INK, True)
     s.field(28, 196, mw-56, 32, "Current"); s.field(28, 244, mw-56, 32, "New")
     s.btn(28, 294, 120, 30, "Send code")
-    s.btn(14, 372, 120, 32, "Sign out", "ghost")
+    s.r(14, 362, mw-28, 96, fill="#FFF", stroke=LINE, rx=10)
+    s.t(28, 386, "Two-factor (on by default)", 12, INK, True)
+    s.t(28, 410, "6-digit code after the password;", 9.5, MUT)
+    s.t(28, 426, "switching it OFF needs the current password", 9.5, MUT)
+    s.btn(mw-118, 374, 90, 28, "On / Off", "ghost")
+    s.btn(14, 482, 120, 32, "Sign out", "ghost")
     mob_tabs(s, 3)
     return s.save()
 
