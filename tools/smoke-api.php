@@ -359,6 +359,49 @@ check('A muddled switch request is refused (400)', $status === 400, "status {$st
 [$status, $body] = $api->call('POST', 'two-factor', ['enabled' => false]);
 check('The signed-in account can switch two-factor off', $status === 200 && ($body['twoFactor'] ?? null) === false, "status {$status}");
 
+// --- the per-account SEND limit actually bites now (review 2026-12-01, task 2) -----
+// email_verifications keeps ONE live row per (user, purpose), so counting it could
+// never reach VERIFY_MAX_SENDS = 3. verify_sends records every mailed code, and the
+// guard in recent_verify_sends() reads that. Note the arithmetic: the signup mail is
+// already send 1 of the window, so the THIRD resend - not the fourth - is refused.
+[$status] = $api->call('POST', 'register', ['username' => $tag . '_send', 'email' => 'send-' . $email, 'password' => $password]);
+check('A send-limit tester registers (its signup mail is send 1)', $status === 200, "status {$status}");
+[$status] = $api->call('POST', 'email/resend', ['email' => 'send-' . $email]);
+check('Resend 1 fits the send window (200)', $status === 200, "status {$status}");
+[$status] = $api->call('POST', 'email/resend', ['email' => 'send-' . $email]);
+check('Resend 2 is the last that fits (200)', $status === 200, "status {$status}");
+[$status] = $api->call('POST', 'email/resend', ['email' => 'send-' . $email]);
+check('Resend 3 is throttled (429)', $status === 429, "status {$status}");
+readSpyMail($spyPipes); readSpyMail($spyPipes); readSpyMail($spyPipes); // signup + both resends
+
+// Same rule for the two-factor second step, on its own throwaway account so no
+// other section's mail budget moves. Budgets are counted per purpose, so the
+// signup mail does NOT eat the sign-in budget: sign-ins 1-3 mail codes, and the
+// 4TH sign-in is refused before any mail leaves.
+[$status, $body] = $api->call('POST', 'register', ['username' => $tag . '_tflim', 'email' => 'tflim-' . $email, 'password' => $password]);
+$tfMail = readSpyMail($spyPipes); // the signup code mail (send 1)
+preg_match('/\b(\d{6})\b/', $tfMail, $tfMatch);
+[$status] = $api->call('POST', 'email/verify', ['email' => 'tflim-' . $email, 'code' => $tfMatch[1] ?? '000000']);
+check('The send-limit sign-in account is verified first', $status === 200, "status {$status}");
+[$status, $body] = $api->call('POST', 'login', ['email' => 'tflim-' . $email, 'password' => $password]);
+check('Two-factor sign-in 1 mails its code (200)', $status === 200 && ($body['twoFactorRequired'] ?? false) === true, "status {$status}");
+readSpyMail($spyPipes);
+[$status, $body] = $api->call('POST', 'login', ['email' => 'tflim-' . $email, 'password' => $password]);
+check('Two-factor sign-in 2 still mails (200)', $status === 200 && ($body['twoFactorRequired'] ?? false) === true, "status {$status}");
+readSpyMail($spyPipes);
+[$status, $body] = $api->call('POST', 'login', ['email' => 'tflim-' . $email, 'password' => $password]);
+check('Two-factor sign-in 3 still mails (200)', $status === 200 && ($body['twoFactorRequired'] ?? false) === true, "status {$status}");
+readSpyMail($spyPipes);
+[$status] = $api->call('POST', 'login', ['email' => 'tflim-' . $email, 'password' => $password]);
+check('Two-factor sign-in 4 is throttled (429)', $status === 429, "status {$status}");
+
+// The verify above signed this cookie jar in as the tflim throwaway, and the rest
+// of the suite rides on the main tester's session (sections sign in explicitly
+// where they need to; this one assumed the tester is still in the jar). Put the
+// tester back so the moderation/tag/assist sections see who they expect.
+[$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
+check('The main tester is signed in again', $status === 200 && ($body['user']['username'] ?? '') === $tester, "status {$status}");
+
 [$status, $body] = $api->call('POST', 'register', ['username' => $tester, 'email' => 'other-' . $email, 'password' => $password]);
 check('The same username cannot be registered twice', $status === 400);
 // tidy the half-made duplicate away (register rolled back nothing - the insert itself
@@ -1129,6 +1172,7 @@ if ($spy !== null) {
     proc_terminate($spy);
 }
 db()->exec('DELETE FROM email_verifications');
+db()->exec('DELETE FROM verify_sends');
 db()->exec('DELETE FROM verify_attempts');
 db()->exec('DELETE FROM forgot_attempts');
 db()->exec('DELETE FROM login_attempts');

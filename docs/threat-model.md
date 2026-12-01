@@ -34,6 +34,16 @@ third-party data, demo accounts only.
    in application code, which is exactly what this model documents.
 4. TLS is provided by the host; certificate management is out of our control.
 
+## Changes from the 2026-12-01 code review
+
+- Task 2 (e-mail send limit): `recent_verify_sends()` used to count
+  `email_verifications`, which keeps one live row per purpose, so the
+  VERIFY_MAX_SENDS guard could never fire and `POST email/resend` could mail
+  codes without limit. New table `verify_sends` (migrate-v11, also in both
+  schema files) records every mailed code; the guard counts those rows per
+  user and purpose inside VERIFY_CODE_LIFETIME and answers 429. Smoke gains
+  resend-429 and sign-in-429 checks (suite 244).
+
 ## Tooling run against the live site
 
 - The two repo suites (smoke 181 checks, PWA 54 checks) act as regression

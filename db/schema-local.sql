@@ -123,9 +123,10 @@ CREATE TABLE IF NOT EXISTS verify_attempts (
 CREATE TABLE IF NOT EXISTS verify_sends (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id INT UNSIGNED NOT NULL,
+  purpose VARCHAR(10) NOT NULL,
   sent_at INT UNSIGNED NOT NULL,
   PRIMARY KEY (id),
-  KEY idx_verify_sends (user_id, sent_at),
+  KEY idx_verify_sends (user_id, purpose, sent_at),
   CONSTRAINT fk_verify_sends_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

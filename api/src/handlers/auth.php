@@ -180,7 +180,7 @@ function handle_login(array $body): array
             // password-only.
             throw new ApiException('Two-factor sign-in needs the verification e-mail, which is not switched on on this server. Please ask a moderator.', 503);
         }
-        if (recent_verify_sends((int) $user['id']) >= VERIFY_MAX_SENDS) {
+        if (recent_verify_sends((int) $user['id'], 'login') >= VERIFY_MAX_SENDS) {
             throw new ApiException('Too many sign-in codes requested for this account. Please wait about 15 minutes.', 429);
         }
         if (!create_and_send_verify_code((int) $user['id'], $email, 'login')) {
@@ -221,14 +221,27 @@ const VERIFY_CODE_LIFETIME = 900;   // fifteen minutes
 const VERIFY_MAX_WRONG = 5;         // wrong codes per user per window
 const VERIFY_MAX_SENDS = 3;         // e-mails per user per window (first send + two resends)
 
-/** How many times this user already had a code e-mailed inside the window. */
-function recent_verify_sends(int $userId): int
+/**
+ * Codes this account has been SENT inside the window (older rows pruned).
+ * Counts verify_sends, not email_verifications: that table keeps ONE live row
+ * per (user_id, purpose) by design, so it can never show more than one send.
+ * Every entry point that mails a code (signup, resend, sign-in second factor,
+ * password change) funnels through create_and_send_verify_code, which writes
+ * the row here - so the limit closes all of them at once. Each purpose has its
+ * own budget (VERIFY_MAX_SENDS per kind of code inside the window), which is
+ * what the limits are for: stop one kind of code being spammed at one mailbox,
+ * without letting unrelated codes starve a legitimate user.
+ */
+function recent_verify_sends(int $userId, string $purpose): int
 {
+    db()->prepare('DELETE FROM verify_sends WHERE sent_at < :cutoff')
+        ->execute([':cutoff' => time() - VERIFY_CODE_LIFETIME]);
+
     $statement = db()->prepare(
-        'SELECT COUNT(1) AS n FROM email_verifications
-         WHERE user_id = :id AND created_at >= :since'
+        'SELECT COUNT(1) AS n FROM verify_sends
+         WHERE user_id = :id AND purpose = :purpose AND sent_at >= :since'
     );
-    $statement->execute([':id' => $userId, ':since' => time() - VERIFY_CODE_LIFETIME]);
+    $statement->execute([':id' => $userId, ':purpose' => $purpose, ':since' => time() - VERIFY_CODE_LIFETIME]);
     return (int) ($statement->fetch()['n'] ?? 0);
 }
 
@@ -289,6 +302,13 @@ function create_and_send_verify_code(int $userId, string $email, string $purpose
             : "You asked to change your MeowLog password. To confirm it is really you,\nenter this code on the settings page - it stays valid for 15 minutes:\n\n"
               . "    " . $code . "\n\n"
               . "If you did not ask to change your password, change it anyway and check\nnothing looks odd: the code itself does nothing on its own.");
+
+    // Count what actually leaves: one row per mailed code. email_verifications
+    // keeps a single live row per (user_id, purpose), so counting THAT table
+    // could never reach VERIFY_MAX_SENDS - this table can. The budget is counted
+    // per purpose: signup mail never eats the two-factor sign-in budget.
+    db()->prepare('INSERT INTO verify_sends (user_id, purpose, sent_at) VALUES (:user_id, :purpose, :sent_at)')
+        ->execute([':user_id' => $userId, ':purpose' => $purpose, ':sent_at' => time()]);
 
     return send_mail($email, 'MeowLog verification code: ' . $code, "Hi,\n\n" . $what . "\n\n-- the MeowLog cats \xF0\x9F\x90\x88");
 }
@@ -380,7 +400,7 @@ function handle_email_resend(array $body): array
     }
     $userId = (int) $user['id'];
 
-    if (recent_verify_sends($userId) >= VERIFY_MAX_SENDS) {
+    if (recent_verify_sends($userId, 'signup') >= VERIFY_MAX_SENDS) {
         throw new ApiException('Too many codes requested for this account. Please wait about 15 minutes.', 429);
     }
     if (!create_and_send_verify_code($userId, $email, 'signup')) {
@@ -490,7 +510,7 @@ function handle_password_send_code(array $body): array
         throw new ApiException('Your session has expired. Please sign in again.', 401);
     }
 
-    if (recent_verify_sends($userId) >= VERIFY_MAX_SENDS) {
+    if (recent_verify_sends($userId, 'change') >= VERIFY_MAX_SENDS) {
         throw new ApiException('Too many codes requested. Please wait about 15 minutes.', 429);
     }
     if (!create_and_send_verify_code($userId, (string) $user['email'], 'change')) {
