@@ -56,6 +56,20 @@ third-party data, demo accounts only.
   verify only redeems for the stamped browser; every mismatch answers the same
   403 sentence as a wrong code. Smoke sends a valid code from a fresh cookie
   jar and requires 403 (suite 251).
+- Task 6 (2FA off needs re-auth): `handle_two_factor_settings()` used to drop
+  the second factor with only a live session, so anyone at an unattended
+  signed-in laptop could disarm it. Switching OFF now requires
+  `currentPassword` verified with password_verify (missing and wrong get the
+  same 403); switching ON stays free. SettingsPage shows the password field
+  only while the factor is on. Smoke: 403 without password, 403 with the
+  wrong one, 200 with the right one (suite 253); Vitest gains three
+  SettingsPage cases (59 tests).
+- Task 7 (comment cap): MAX_COMMENTS_PER_POST = 20 was one shared budget, so a
+  single account could fill a thread and lock every other user out. The shared
+  cap rises to 50 and each account may take at most 3 slots
+  (MAX_COMMENTS_PER_USER_PER_POST), answered with 409. Smoke proves the 4th
+  comment by one user 409s while a second user still gets in, and that the
+  51st comment on a post 409s (suite 260).
 
 ## Tooling run against the live site
 

@@ -657,14 +657,69 @@ check('The author can delete their own comment', $status === 200 && ($body['ok']
 check('The deleted comment is out of the thread', $status === 200
     && !in_array($ownCommentId, array_map('intval', array_column($thread['comments'] ?? [], 'id')), true));
 
-// The cap on comments per post (readability, not auth): fill a fresh post with 20.
+// The cap on comments per post (readability, not auth). Review 2026-12-01,
+// task 7: the shared cap moved to 50 and every account takes at most 3 slots,
+// so one visitor can no longer fill a thread and lock out the rest.
+// The throwaway accounts below each mail a signup code; later sections read
+// the spy queue strictly, so swallow those mails here instead of letting them
+// shift everybody's reads.
+$drainSpyMailTo = static function (string $needle) use ($spyPipes): void {
+    for ($try = 0; $try < 8; $try += 1) {
+        if (str_contains(readSpyMail($spyPipes), $needle)) {
+            return;
+        }
+    }
+};
 [$status, $body] = $api->call('POST', 'posts', ['content' => 'thread for the comment cap']);
 $capPostId = (int) ($body['post']['id'] ?? 0);
-for ($n = 1; $n <= 20; $n += 1) {
+for ($n = 1; $n <= 3; $n += 1) {
     $api->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'cap comment ' . $n]);
 }
-[$status, $body] = $api->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'comment 21']);
-check('Comment 21 on one post is refused with 409', $status === 409 && str_contains((string) ($body['error'] ?? ''), 'limit'), "status {$status}");
+[$status, $body] = $api->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'tester 4th']);
+check("The same user's 4th comment on one post is refused (409)", $status === 409, "status {$status}");
+
+// Another account must still get in. Quick throwaway: register, open the door
+// through the database (same shortcut the rival uses), sign in on its own jar.
+[$status] = $api->call('POST', 'register', ['username' => $tag . '_cap', 'email' => 'cap-' . $email, 'password' => $password]);
+$drainSpyMailTo('cap-' . $email);
+db()->prepare('UPDATE users SET email_verified = 1, two_factor = 0 WHERE username = :u')->execute([':u' => $tag . '_cap']);
+$capJar = new Api($base);
+$capJar->call('GET', 'session');
+[$status] = $capJar->call('POST', 'login', ['email' => 'cap-' . $email, 'password' => $password]);
+check('A second commenter signs in', $status === 200, "status {$status}");
+[$status] = $capJar->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'second voice']);
+check('Another user can still comment after the first one filled their slots', $status === 200, "status {$status}");
+for ($n = 2; $n <= 3; $n += 1) {
+    $capJar->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'second voice ' . $n]);
+}
+[$status] = $capJar->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'second 4th']);
+check('The second user is capped at three as well (409)', $status === 409, "status {$status}");
+
+// Fill the remaining slots as the seeded demo accounts, straight through the
+// database: the shared cap only cares about the row count, and driving the API
+// from seventeen accounts would slow the suite for nothing.
+$fill = db()->prepare('INSERT INTO post_comments (post_id, user_id, content) VALUES (:post_id, :user_id, :content)');
+$nine = 1;
+while ((int) db()->query('SELECT COUNT(1) FROM post_comments WHERE post_id = ' . $capPostId)->fetchColumn() < 49) {
+    $fill->execute([':post_id' => $capPostId, ':user_id' => $nine % 4 + 1, ':content' => 'fill ' . $nine]);
+    $nine += 1;
+}
+// One more account with a free slot lands the 50th comment, the 51st is the
+// shared ceiling.
+[$status] = $api->call('POST', 'register', ['username' => $tag . '_cpx', 'email' => 'cpx-' . $email, 'password' => $password]);
+$drainSpyMailTo('cpx-' . $email);
+db()->prepare('UPDATE users SET email_verified = 1, two_factor = 0 WHERE username = :u')->execute([':u' => $tag . '_cpx']);
+$cpxJar = new Api($base);
+$cpxJar->call('GET', 'session');
+[$status] = $cpxJar->call('POST', 'login', ['email' => 'cpx-' . $email, 'password' => $password]);
+check('A third commenter signs in', $status === 200, "status {$status}");
+[$status] = $cpxJar->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'comment 50']);
+check('The 50th comment on one post still fits', $status === 200, "status {$status}");
+[$status, $body] = $cpxJar->call('POST', 'posts/' . $capPostId . '/comments', ['content' => 'comment 51']);
+check('Comment 51 on one post is refused with 409', $status === 409 && str_contains((string) ($body['error'] ?? ''), 'limit'), "status {$status}");
+// The tester keeps using $api afterwards, so hand the jar back.
+[$status] = $api->call('POST', 'login', ['email' => $email, 'password' => $password]);
+check('The tester is signed in again after the cap checks', $status === 200, "status {$status}");
 [$status, $body] = $api->call('DELETE', 'posts/' . $capPostId);
 check('Deleting the post also clears its thread (cascade)', $status === 200);
 $threadLeft = db()->prepare('SELECT COUNT(1) AS n FROM post_comments WHERE post_id = :id');

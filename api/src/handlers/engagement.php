@@ -19,7 +19,17 @@
 declare(strict_types=1);
 
 /** Hard cap on comments under one post, to keep threads readable. */
-const MAX_COMMENTS_PER_POST = 20;
+const MAX_COMMENTS_PER_POST = 50;
+
+/**
+ * How many of those slots ONE account may take (review 2026-12-01, task 7).
+ * With only the shared cap, the first visitor could fill the whole thread and
+ * lock every other user out of that post; a per-account rule leaves the
+ * thread open once one person has had their say, without inventing a report
+ * queue. handle_comments_list keeps its LIMIT on the shared cap, so the two
+ * numbers stay in step by construction.
+ */
+const MAX_COMMENTS_PER_USER_PER_POST = 3;
 
 /** GET posts/{id}/comments: oldest first, only ever for a viewable post. */
 function handle_comments_list(int $postId): array
@@ -71,6 +81,12 @@ function handle_comment_create(int $postId, array $body): array
     $problem = validate_post_content($content);
     if ($problem !== null) {
         throw new ApiException($problem, 400);
+    }
+
+    $mine = db()->prepare('SELECT COUNT(1) AS n FROM post_comments WHERE post_id = :post_id AND user_id = :user_id');
+    $mine->execute([':post_id' => $postId, ':user_id' => $userId]);
+    if ((int) ($mine->fetch()['n'] ?? 0) >= MAX_COMMENTS_PER_USER_PER_POST) {
+        throw new ApiException('You can leave ' . MAX_COMMENTS_PER_USER_PER_POST . ' comments on one post - this thread belongs to everyone.', 409);
     }
 
     $count = db()->prepare('SELECT COUNT(1) AS n FROM post_comments WHERE post_id = :post_id');
