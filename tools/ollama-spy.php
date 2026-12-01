@@ -54,6 +54,16 @@ for ($round = 0; $round < 30; $round += 1) {
 
     $request = json_decode($body, true);
     $prompt = is_array($request) && isset($request['prompt']) ? (string) $request['prompt'] : '';
+
+    if (str_contains($prompt, 'spy-force-error')) {
+        // Fixture for review task 3 (2026-12-01): an upstream that always fails,
+        // used to prove a failed generation still spends its quota slot.
+        $fail = json_encode(['error' => 'the spy model is napping']);
+        fwrite($client, "HTTP/1.1 500 Internal Server Error\r\nContent-Type: application/json\r\nContent-Length: " . strlen($fail) . "\r\nConnection: close\r\n\r\n" . $fail);
+        fclose($client);
+        continue;
+    }
+
     if (str_contains($prompt, 'summarise a cat-social feed')) {
         $reply = "Spy digest: cats, deadlines, and more cats. \u{1F61D}";
     } elseif (str_contains($prompt, 'help-desk cat of MeowLog')) {

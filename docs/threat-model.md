@@ -43,6 +43,12 @@ third-party data, demo accounts only.
   schema files) records every mailed code; the guard counts those rows per
   user and purpose inside VERIFY_CODE_LIFETIME and answers 429. Smoke gains
   resend-429 and sign-in-429 checks (suite 244).
+- Task 3 (assist flood guard): `handle_assist()` recorded the attempt only
+  AFTER generation returned, so parallel requests all passed the check and
+  failed calls were free. The row is now booked before `assist_generate()`,
+  so every validated call - success or upstream failure - spends the quota.
+  Smoke drives the Ollama spy into always-failing mode and proves the 11th
+  call is a 429 without reaching the model.
 
 ## Tooling run against the live site
 

@@ -11,10 +11,11 @@
  * travels as data (prompt-injection stance), and the answer is plain text the React
  * app renders escaped.
  *
- * The model runs at home: a Mac mini serving Ollama (gemma3n:e4b) through a free
- * Cloudflare quick tunnel, so the app pays nothing per call and no post content
- * goes to a commercial API. The URL + model live in config (gitignored); with no
- * URL configured the feature answers a friendly 503 instead of breaking anything.
+ * The model runs at home: a Mac mini serving Ollama (gemma4:e4b) exposed through
+ * a free ngrok tunnel with a stable hostname, so the app pays nothing per call
+ * and no post content goes to a commercial API. The URL + model live in config
+ * (gitignored); with no URL configured the feature answers a friendly 503
+ * instead of breaking anything.
  *
  * Abuse guard mirrors the login throttle idea: a fixed number of calls per account
  * per window, counted in assist_attempts, checked BEFORE any outbound request.
@@ -72,8 +73,9 @@ function assist_generate(string $url, string $model, string $prompt): string
 
     $headers = ['Content-Type: application/json'];
     if (($config['assist_key'] ?? '') !== '') {
-        // cloudflared's --basic-auth user:secret is Basic auth, so the shared
-        // secret travels as "user:secret" here and is base64-encoded on the way out.
+        // The ngrok tunnel runs with --basic-auth user:secret, which is plain
+        // Basic auth, so the shared secret travels as "user:secret" here and is
+        // base64-encoded on the way out.
         $headers[] = 'Authorization: Basic ' . base64_encode($config['assist_key']);
     }
 
@@ -205,8 +207,14 @@ function handle_assist(array $body): array
         throw new ApiException('MeowAssist understands "shorten", "summarise" or "help".', 400);
     }
 
-    $text = assist_generate($config['assist_url'], $config['assist_model'], $prompt);
+    // Book the slot before spending it: a generation can take up to 45 seconds,
+    // and recording only after the reply let 50 parallel requests all pass the
+    // check above while a failed or timed-out call stayed free. Anything that
+    // reaches this point has cleared validation, so its quota is spent even if
+    // the model then fails - that is the price of the flood protection.
     assist_record_call($userId);
+
+    $text = assist_generate($config['assist_url'], $config['assist_model'], $prompt);
 
     return ['assist' => ['mode' => $mode, 'subject' => $subject, 'text' => $text]];
 }

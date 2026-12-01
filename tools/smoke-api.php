@@ -1012,6 +1012,45 @@ check('the eleventh call is rate-limited (429)', $status === 429, "status {$stat
 [$status, $body] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'x'], false);
 check('assist needs the CSRF token like every write', $status === 400, "status {$status}");
 
+// --- failed generations spend quota too (review 2026-12-01, task 3) ------------------
+// The attempt row is booked BEFORE the model is contacted, so ten upstream 503s
+// fill the window and the eleventh call is refused without touching the model.
+// On a throwaway account, so the counters above keep their story. The spy answers
+// 500 for prompts containing 'spy-force-error' (tools/ollama-spy.php).
+[$status] = $api->call('POST', 'register', ['username' => $tag . '_ast', 'email' => 'ast-' . $email, 'password' => $password]);
+// Older sections leave the odd unread message in the spy queue, so skip ahead
+// to the one addressed to this account instead of assuming a strict order.
+$astMail = '';
+for ($try = 0; $try < 6; $try += 1) {
+    $astMail = readSpyMail($spyPipes);
+    if (str_contains($astMail, 'ast-' . $email)) {
+        break;
+    }
+}
+preg_match('/verification code: (\d{6})/', $astMail, $astMatch);
+[$status] = $api->call('POST', 'email/verify', ['email' => 'ast-' . $email, 'code' => $astMatch[1] ?? '000000']);
+check('The failed-call counter account is verified', $status === 200, "status {$status}");
+$failStatus = 0;
+for ($n = 1; $n <= 11; $n += 1) {
+    [$status] = $api->call('POST', 'assist', ['mode' => 'shorten', 'content' => 'spy-force-error please']);
+    if ($n === 1) {
+        $failStatus = $status;
+    }
+    if ($n === 10) {
+        check('The tenth failed generation still reaches the model (503)', $status === 503, "status {$status}");
+    }
+    if ($n === 11) {
+        check('The eleventh is refused without touching the model (429)', $status === 429, "status {$status}");
+    }
+}
+check('Upstream trouble answers a friendly 503, not a crash', $failStatus === 503, "status {$failStatus}");
+
+// The verify above signed the jar in as the throwaway; give the tester their
+// session back before section 8g rides on it. The reset-link section earlier
+// changed the tester's password to ResetDone2026!, so that is the one that works.
+[$status, $body] = $api->call('POST', 'login', ['email' => $email, 'password' => 'ResetDone2026!']);
+check('The tester is signed in again for the social checks', $status === 200 && ($body['user']['username'] ?? '') === $tester, "status {$status}");
+
 db()->exec('DELETE FROM assist_attempts');
 
 // =========================================================================================
