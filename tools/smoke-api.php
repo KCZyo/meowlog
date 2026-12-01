@@ -368,7 +368,13 @@ check('A muddled switch request is refused (400)', $status === 400, "status {$st
 // Switch this account back to one-step so the rest of the suite exercises the
 // password-only path unchanged; the demo accounts (two_factor = 0) prove it never
 // regressed, and the switch itself is proven here in both directions.
-[$status, $body] = $api->call('POST', 'two-factor', ['enabled' => false]);
+// Review 2026-12-01, task 6: switching OFF now re-authenticates first, so an
+// empty body and a wrong password are both refused before the flag moves.
+[$status] = $api->call('POST', 'two-factor', ['enabled' => false]);
+check('Switching two-factor off without a password is refused (403)', $status === 403, "status {$status}");
+[$status] = $api->call('POST', 'two-factor', ['enabled' => false, 'currentPassword' => 'WrongButPlausible1!']);
+check('Switching two-factor off with the wrong password is refused (403)', $status === 403, "status {$status}");
+[$status, $body] = $api->call('POST', 'two-factor', ['enabled' => false, 'currentPassword' => $password]);
 check('The signed-in account can switch two-factor off', $status === 200 && ($body['twoFactor'] ?? null) === false, "status {$status}");
 
 // --- the per-account SEND limit actually bites now (review 2026-12-01, task 2) -----

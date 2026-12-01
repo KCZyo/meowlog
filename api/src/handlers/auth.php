@@ -487,10 +487,12 @@ function handle_two_factor_verify(array $body): array
 }
 
 /**
- * POST two-factor {enabled}: the /settings switch. Signed in. Turning the factor ON
- * takes effect at the next sign-in; turning it OFF needs a live session, i.e. the
- * password plus (for a 2FA account) the code that already unlocked this session -
- * disabling is never possible from a stolen password alone on a fresh login attempt.
+ * POST two-factor {enabled, currentPassword?}: the /settings switch. Signed in.
+ * Turning the factor ON takes effect at the next sign-in and needs nothing else -
+ * enabling is strictly safer. Turning it OFF is a downgrade, so it re-authenticates
+ * like a password change does: the body must carry currentPassword and it must
+ * match. A live session on an unattended laptop is no longer enough to quietly
+ * remove the second factor.
  */
 function handle_two_factor_settings(array $body): array
 {
@@ -504,6 +506,22 @@ function handle_two_factor_settings(array $body): array
     }
     if ($enabled && !mail_configured()) {
         throw new ApiException('Two-factor sign-in needs the verification e-mail, which is not switched on on this server.', 503);
+    }
+    if (!$enabled) {
+        // Review 2026-12-01, task 6: switching OFF demands the current password,
+        // the same proof the change-password form asks for. A missing password is
+        // answered with the exact same sentence as a wrong one so the API never
+        // hints whether the client simply forgot the field.
+        $current = body_string($body, 'currentPassword');
+        $statement = db()->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');
+        $statement->execute([':id' => $userId]);
+        $user = $statement->fetch();
+        if ($user === false) {
+            throw new ApiException('Your session has expired. Please sign in again.', 401);
+        }
+        if ($current === '' || !password_verify($current, (string) $user['password_hash'])) {
+            throw new ApiException('That is not your current password.', 403);
+        }
     }
 
     db()->prepare('UPDATE users SET two_factor = :flag WHERE id = :id')

@@ -125,9 +125,10 @@ export function verifyTwoFactor(email, code) {
   return send('two-factor/verify', { method: 'POST', body: { email, code } });
 }
 
-/** The /settings switch: flips two-factor sign-in for the signed-in account. */
-export function setTwoFactor(enabled) {
-  return send('two-factor', { method: 'POST', body: { enabled } });
+/** The /settings switch: flips two-factor sign-in for the signed-in account.
+ *  Turning it OFF is a security downgrade, so the API also wants currentPassword. */
+export function setTwoFactor(enabled, currentPassword = '') {
+  return send('two-factor', { method: 'POST', body: { enabled, currentPassword } });
 }
 
 /**

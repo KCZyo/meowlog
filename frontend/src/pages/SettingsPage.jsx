@@ -66,14 +66,19 @@ export default function SettingsPage({ user, sessionLoaded }) {
   // accounts seeded before migrate-v10 start off, every new signup starts on.
   const [twoFactor, setTwoFactorOn] = useState(Boolean(user && user.twoFactor));
   const [twoFactorDone, setTwoFactorDone] = useState('');
+  // Turning the factor OFF is a downgrade, so the API asks for the current
+  // password the same way the change-password form does. This field only shows
+  // while the factor is on, i.e. when the next click would switch it off.
+  const [offPassword, setOffPassword] = useState('');
 
   async function toggleTwoFactor() {
     setProblems([]);
     setTwoFactorDone('');
     setBusy(true);
     try {
-      const result = await setTwoFactor(!twoFactor);
+      const result = await setTwoFactor(!twoFactor, twoFactor ? offPassword : '');
       setTwoFactorOn(Boolean(result.twoFactor));
+      setOffPassword('');
       setTwoFactorDone(
         result.twoFactor
           ? 'Two-factor sign-in is ON. Your next sign-in will need your password plus a 6-digit code from your e-mail.'
@@ -170,6 +175,17 @@ export default function SettingsPage({ user, sessionLoaded }) {
       <Go type="button" onClick={toggleTwoFactor} disabled={busy}>
         {busy ? 'Working…' : twoFactor ? 'Turn two-factor OFF' : 'Turn two-factor ON 🔑'}
       </Go>
+      {twoFactor && (
+        <Label>
+          Confirm your current password to switch it OFF
+          <Input
+            type="password"
+            value={offPassword}
+            onChange={(event) => setOffPassword(event.target.value)}
+            autoComplete="current-password"
+          />
+        </Label>
+      )}
 
       <h2>Change password</h2>
       {problems.length > 0 && (

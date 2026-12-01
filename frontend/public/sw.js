@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v31'; // v31: My posts gets the post composer (create from your own page); per-card Open link reverted by owner
+const VERSION = 'meowlog-v32'; // v32: turning two-factor OFF now asks for the current password (settings page)
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 
