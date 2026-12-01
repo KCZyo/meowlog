@@ -186,6 +186,13 @@ function handle_login(array $body): array
         if (!create_and_send_verify_code((int) $user['id'], $email, 'login')) {
             throw new ApiException('The sign-in code e-mail could not be sent right now. Please try again later.', 502);
         }
+        // Bind the code to THIS browser: the password check just passed here, so
+        // mark this very session as waiting for the second factor of this user.
+        // two-factor/verify only redeems a code for a session carrying the mark,
+        // which stops someone who can read the mailbox but never passed the
+        // password step (a forwarded e-mail, a code glimpsed on a screen) from
+        // racing the real user and signing in with it themselves.
+        $_SESSION['pending_2fa'] = ['user_id' => (int) $user['id'], 'expires' => time() + VERIFY_CODE_LIFETIME];
         return [
             'twoFactorRequired' => true,
             'email' => $email,
@@ -445,6 +452,15 @@ function handle_two_factor_verify(array $body): array
     }
     $userId = (int) $user['id'];
 
+    // The code counts only for the browser that just completed the password
+    // step: login stamps this session with pending_2fa, and a request from any
+    // other session - or one whose stamp went stale - gets the exact same
+    // sentence as a wrong code, so nothing is revealed about which check fired.
+    $pending = $_SESSION['pending_2fa'] ?? null;
+    if (!is_array($pending) || (int) ($pending['user_id'] ?? 0) !== $userId || (int) ($pending['expires'] ?? 0) < time()) {
+        throw new ApiException('That sign-in code is not valid. It may have been mistyped, used already or expired - sign in again to get a new one.', 403);
+    }
+
     if (recent_verify_failures($userId) >= VERIFY_MAX_WRONG) {
         throw new ApiException('Too many wrong codes for this account. Sign in again after about 15 minutes to get a fresh code.', 429);
     }
@@ -454,6 +470,7 @@ function handle_two_factor_verify(array $body): array
         throw new ApiException('That sign-in code is not valid. It may have been mistyped, used already or expired - sign in again to get a new one.', 403);
     }
     clear_verify_failures($userId);
+    unset($_SESSION['pending_2fa']);
 
     start_user_session($userId);
 

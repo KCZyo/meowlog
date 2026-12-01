@@ -49,6 +49,13 @@ third-party data, demo accounts only.
   so every validated call - success or upstream failure - spends the quota.
   Smoke drives the Ollama spy into always-failing mode and proves the 11th
   call is a 429 without reaching the model.
+- Task 5 (2FA code binding): `handle_two_factor_verify()` used to open a
+  session for anyone holding a valid code, so a mailbox reader who never
+  passed the password step could race the real user. `handle_login()` now
+  stamps the password-step session with `pending_2fa` (user id + expiry), and
+  verify only redeems for the stamped browser; every mismatch answers the same
+  403 sentence as a wrong code. Smoke sends a valid code from a fresh cookie
+  jar and requires 403 (suite 251).
 
 ## Tooling run against the live site
 

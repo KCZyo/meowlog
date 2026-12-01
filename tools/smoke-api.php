@@ -337,6 +337,18 @@ $loginMail = readSpyMail($spyPipes);
 preg_match('/verification code: (\d{6})/', $loginMail, $tfMatch);
 check('A sign-in code e-mail reaches the spy', isset($tfMatch[1]), '');
 
+// Review 2026-12-01, task 5: the code belongs to the browser that passed the
+// password step. A fresh cookie jar holding the same valid code must be
+// refused with the wrong-code sentence, and the code itself must survive for
+// the real browser. A second Api object has its own cookie jar, and GET session
+// makes it a known visitor whose CSRF token the client keeps, so the POST
+// below is refused for the right reason. ($anon exists much later in the file.)
+$tfAnon = new Api($base); // a second jar: no password step ever ran on it
+[$status] = $tfAnon->call('GET', 'session');
+check('The fresh-session tester collected a CSRF token', $status === 200, "status {$status}");
+[$status] = $tfAnon->call('POST', 'two-factor/verify', ['email' => $email, 'code' => $tfMatch[1] ?? '000000']);
+check('The same valid code from a fresh session (no password step) is refused (403)', $status === 403, "status {$status}");
+
 $wrongCode = $tfMatch[1] === '000000' ? '111111' : '000000';
 [$status] = $api->call('POST', 'two-factor/verify', ['email' => $email, 'code' => $wrongCode]);
 check('A wrong sign-in code is refused (403)', $status === 403, "status {$status}");
