@@ -50,7 +50,19 @@ describe('SettingsPage two-factor switch', () => {
   it('surfaces the server sentence when the password proof is wrong', async () => {
     api.setTwoFactor.mockRejectedValue(new Error('That is not your current password.'));
     renderPage(true);
+    const field = screen.getByLabelText(/Confirm your current password/i);
+    fireEvent.change(field, { target: { value: 'WrongButPlausible1!' } });
     fireEvent.click(screen.getByRole('button', { name: /Turn two-factor OFF/ }));
     expect(await screen.findByText('That is not your current password.')).toBeInTheDocument();
+  });
+
+  it('keeps the OFF button disabled while the password field is empty (follow-up)', () => {
+    renderPage(true);
+    const button = screen.getByRole('button', { name: /Turn two-factor OFF/ });
+    expect(button).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Confirm your current password/i), {
+      target: { value: 'anything typed' },
+    });
+    expect(button).not.toBeDisabled();
   });
 });

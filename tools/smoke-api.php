@@ -1201,6 +1201,23 @@ check('a mention of a digit-leading username is accepted', $status === 200, "sta
 $nineInbox = $body['notifications'] ?? [];
 check('the digit-leading account gets its mention bell too', count(array_filter($nineInbox, static fn (array $n): bool => ($n['kind'] ?? '') === 'mention' && ($n['actor'] ?? '') === $tester)) >= 1, json_encode($nineInbox));
 
+// Review 2026-12-01 follow-up: a token longer than any legal username must not
+// truncate to 30 characters and ping the owner of that prefix - it is simply
+// no mention at all.
+$longname = 'ln' . $tag . str_repeat('q', 30 - strlen('ln' . $tag)); // exactly 30 chars
+[$status] = $api->call('POST', 'register', ['username' => $longname, 'email' => 'long-' . $email, 'password' => $password]);
+$drainSpyMailTo('long-' . $email);
+db()->prepare('UPDATE users SET email_verified = 1, two_factor = 0 WHERE username = :u')->execute([':u' => $longname]);
+$longApi = new Api($base);
+$longApi->call('GET', 'session');
+[$status] = $longApi->call('POST', 'login', ['email' => 'long-' . $email, 'password' => $password]);
+check('the 30-char-name account signs in', $status === 200, "status {$status}");
+[$status] = $api->call('POST', 'posts', ['content' => 'overshoot @' . $longname . 'ZZZZZ']);
+check('a 35-character token is accepted as plain text', $status === 200, "status {$status}");
+[$status, $body] = $longApi->call('GET', 'notifications');
+$longInbox = $body['notifications'] ?? [];
+check('the truncated 30-char prefix does NOT notify its owner', count(array_filter($longInbox, static fn (array $n): bool => ($n['kind'] ?? '') === 'mention' && ($n['actor'] ?? '') === $tester)) === 0, json_encode($longInbox));
+
 [$status, $body] = $rivalApi->call('GET', 'notifications');
 check('delivering the page clears the bell (second GET is empty)', $status === 200 && ($body['notifications'] ?? []) === [], json_encode($body['notifications'] ?? null));
 [$status, $body] = $rivalApi->call('GET', 'session');

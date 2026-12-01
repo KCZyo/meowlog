@@ -86,6 +86,18 @@ deliberate trade-off: without it the password endpoint is brute-forceable,
 which is the worse problem. A locked user can recover through the forgot
 password flow, which has its own separate throttle.
 
+## Accepted risk: the re-auth password is not throttled
+
+`currentPassword` proof (switching two-factor OFF, starting a password change)
+runs `password_verify()` with no failure counter. This was reviewed and
+accepted: the endpoint only speaks to a live, already-authenticated session,
+so the attacker model is an unattended logged-in device - someone who can type
+passwords there can also read a saved one. Throttling it server-side would
+lock honest users out of their own settings page for the same 15 minutes and
+was judged not worth the cost. The device lock and the two-factor switch itself
+(the field is now shown before the button and the button stays disabled until
+it is filled) are the controls for that model.
+
 ## Tooling run against the live site
 
 - The two repo suites (smoke 181 checks, PWA 54 checks) act as regression

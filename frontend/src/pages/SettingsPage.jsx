@@ -172,9 +172,11 @@ export default function SettingsPage({ user, sessionLoaded }) {
           ? 'Two-factor sign-in is ON for this account: signing in needs the password AND a 6-digit code e-mailed to you. A stolen password alone would not open the account.'
           : 'Two-factor sign-in is OFF for this account: the password alone opens it. Newly created accounts start with it ON; accounts from before it existed (and the demo accounts, whose mailboxes are fake) start OFF and can switch it on here.'}
       </p>
-      <Go type="button" onClick={toggleTwoFactor} disabled={busy}>
-        {busy ? 'Working…' : twoFactor ? 'Turn two-factor OFF' : 'Turn two-factor ON 🔑'}
-      </Go>
+      {/* Review 2026-12-01 follow-up: the password proof comes BEFORE the
+          button (people were clicking the switch without seeing the field),
+          and while the factor is on the button stays disabled until the
+          field has something in it - an empty attempt would only answer the
+          confusing "not your current password" error. */}
       {twoFactor && (
         <Label>
           Confirm your current password to switch it OFF
@@ -186,6 +188,9 @@ export default function SettingsPage({ user, sessionLoaded }) {
           />
         </Label>
       )}
+      <Go type="button" onClick={toggleTwoFactor} disabled={busy || (twoFactor && offPassword === '')}>
+        {busy ? 'Working…' : twoFactor ? 'Turn two-factor OFF' : 'Turn two-factor ON 🔑'}
+      </Go>
 
       <h2>Change password</h2>
       {problems.length > 0 && (

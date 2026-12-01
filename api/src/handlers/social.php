@@ -45,7 +45,10 @@ const NOTIFICATIONS_PAGE = 30;
  */
 function extract_mention_tokens(string $content): array
 {
-    if (preg_match_all('/(?<![\\p{L}\\p{N}])@([A-Za-z0-9_]{3,30})/u', $content, $found) === false) {
+    // Review 2026-12-01 follow-up: the token also needs an end boundary -
+    // without it a 31+ character token silently truncated to 30 and could
+    // notify the owner of the 30-character prefix instead of nobody.
+    if (preg_match_all('/(?<![\\p{L}\\p{N}])@([A-Za-z0-9_]{3,30})(?![A-Za-z0-9_])/u', $content, $found) === false) {
         return [];
     }
     $tokens = [];

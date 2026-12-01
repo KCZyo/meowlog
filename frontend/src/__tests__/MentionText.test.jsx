@@ -39,6 +39,11 @@ describe('MentionText', () => {
     expect(screen.getByRole('link', { name: '@_cat9' })).toHaveAttribute('href', '/u/_cat9');
   });
 
+  it('a token longer than any username is no link at all - never a truncated one', () => {
+    renderText('@supercalifragilisticexpialidocious'); // 34 letters, past the 30 cap
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('renders post text unchanged when there are no mentions', () => {
     renderText('plain post \u{1F63A}');
     expect(screen.getByText('plain post \u{1F63A}')).toBeInTheDocument();

@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v34'; // v34: mention links follow the real username rule (digit/underscore starts allowed)
+const VERSION = 'meowlog-v35'; // v35: mention regex end boundary, settings OFF-password field before the button, logout always sweeps drafts
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

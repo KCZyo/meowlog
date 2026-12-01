@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 /** The same token rule the server uses: the username rule itself
  *  ([A-Za-z0-9_]{3,30}, which may start with a digit or underscore), only after
  *  whitespace/punctuation/start - never glued onto the end of another word. */
-const MENTION_TOKEN = /(?<![\p{L}\p{N}])@([A-Za-z0-9_]{3,30})/gu;
+const MENTION_TOKEN = /(?<![\p{L}\p{N}])@([A-Za-z0-9_]{3,30})(?![A-Za-z0-9_])/gu;
 
 export default function MentionText({ text }) {
   const parts = [];

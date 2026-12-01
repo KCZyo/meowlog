@@ -63,8 +63,8 @@ Experience / platform
   403 on the host; CSRF token on every change; httponly/samesite session cookie.
 
 ## 3. Quality evidence
-- Vitest component suite: 61 tests, 10 files - green 2026-12-01.
-- API smoke suite (tools/): 263 checks (incl. the two-factor cases and the
+- Vitest component suite: 63 tests, 10 files - green 2026-12-01.
+- API smoke suite (tools/): 266 checks (incl. the two-factor cases and the
   2026-12-01 review hardening checks); browser PWA
   suite: 54 checks - re-run
   against live before submission (Part 1 quotes these counts).
