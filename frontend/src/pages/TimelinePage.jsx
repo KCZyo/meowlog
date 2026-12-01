@@ -250,7 +250,7 @@ export default function TimelinePage({ user, assistAvailable = false }) {
       <TrendingRow />
 
       {user ? (
-        <Composer onCreated={postCreated} assistAvailable={assistAvailable} />
+        <Composer onCreated={postCreated} assistAvailable={assistAvailable} draftOwnerId={user.id} />
       ) : (
         <StatusMessage variant="info">
           <Link to="/signin">Sign in</Link> or <Link to="/register">create an account</Link> to add your own post.

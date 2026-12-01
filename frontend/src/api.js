@@ -95,6 +95,20 @@ export function login(email, password) {
 export async function logout() {
   const payload = await send('logout', { method: 'POST' });
   csrfToken = null; // the session is gone; the next call fetches a new token
+  // Review 2026-12-01, task 8: autosaved drafts used to be shared by every
+  // account on one computer (the key was just "meowlog-draft-timeline"), so
+  // user B reopened user A's unsent text after a sign-out. The composer keys
+  // now carry the owner id, and signing out also sweeps every draft key here,
+  // so nothing is left on a shared machine either way.
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith('meowlog-draft-')) {
+        localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    /* storage blocked (private mode) - nothing to clear anyway */
+  }
   return payload;
 }
 

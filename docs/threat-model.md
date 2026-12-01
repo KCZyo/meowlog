@@ -70,6 +70,12 @@ third-party data, demo accounts only.
   (MAX_COMMENTS_PER_USER_PER_POST), answered with 409. Smoke proves the 4th
   comment by one user 409s while a second user still gets in, and that the
   51st comment on a post 409s (suite 260).
+- Task 8 (draft isolation): the composer autosave key was the fixed
+  "meowlog-draft-timeline", so on a shared computer the next signed-in account
+  reopened (and could send) the previous account's unsent text. The key now
+  carries the owner id (timeline-{id}) and logout removes every
+  meowlog-draft-* key from localStorage (try/catch). Vitest gains a Composer
+  case proving two user ids use two different keys (60 tests).
 
 ## Tooling run against the live site
 

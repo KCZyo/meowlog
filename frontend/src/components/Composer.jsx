@@ -32,7 +32,7 @@ const Panel = styled.section`
   }
 `;
 
-export default function Composer({ onCreated, assistAvailable = false }) {
+export default function Composer({ onCreated, assistAvailable = false, draftOwnerId = null }) {
   const [draftKey, setDraftKey] = useState(0);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -70,14 +70,17 @@ export default function Composer({ onCreated, assistAvailable = false }) {
       {!online && <StatusMessage variant="info">You are offline - posting needs a connection.</StatusMessage>}
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
       {/* draftSlot ties the autosaved draft to this composer instance: bumping
-          draftKey after a successful send starts a fresh, empty slot. */}
+          draftKey after a successful send starts a fresh, empty slot. The owner id
+          is part of the slot (review 2026-12-01, task 8) so two accounts sharing
+          one computer never reopen each other's unsent text; logout clears every
+          meowlog-draft-* key as well. */}
       <PostEditor
         key={draftKey}
         initialContent=""
         submitLabel="Post it"
         submitting={sending}
         onSubmit={send}
-        draftSlot="timeline"
+        draftSlot={draftOwnerId === null ? 'timeline' : `timeline-${draftOwnerId}`}
         onAssist={assistAvailable ? (text) => runAssist('shorten', text).then((result) => result.text) : null}
       />
     </Panel>

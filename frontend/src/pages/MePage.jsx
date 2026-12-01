@@ -109,7 +109,7 @@ export default function MePage({ user, sessionLoaded }) {
       {/* Posting from your own page: the same composer as the timeline, so
           "My posts" is a complete home for your own content - create here,
           edit/delete below. */}
-      <Composer onCreated={postCreated} />
+      <Composer onCreated={postCreated} draftOwnerId={user.id} />
 
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
       {!error && posts === null && <StatusMessage variant="loading">Loading your posts…</StatusMessage>}
