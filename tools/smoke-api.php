@@ -1184,6 +1184,23 @@ check('the mentioned account sees an unread bell', (int) ($body['unreadNotificat
 $inbox = $body['notifications'] ?? [];
 check('the inbox row is the mention', count(array_filter($inbox, static fn (array $n): bool => ($n['kind'] ?? '') === 'mention' && ($n['actor'] ?? '') === $tester)) >= 1, json_encode($inbox));
 
+// Review 2026-12-01, task 9.3: validate_username allows a leading digit or
+// underscore, so the mention patterns follow THAT rule, not the old
+// letter-first one. A digit-leading account must be mentionable.
+$nine = '9' . $tag;
+[$status] = $api->call('POST', 'register', ['username' => $nine, 'email' => 'nine-' . $email, 'password' => $password]);
+$drainSpyMailTo('nine-' . $email);
+db()->prepare('UPDATE users SET email_verified = 1, two_factor = 0 WHERE username = :u')->execute([':u' => $nine]);
+$nineApi = new Api($base);
+$nineApi->call('GET', 'session');
+[$status] = $nineApi->call('POST', 'login', ['email' => 'nine-' . $email, 'password' => $password]);
+check('the digit-leading account signs in', $status === 200, "status {$status}");
+[$status] = $api->call('POST', 'posts', ['content' => 'hello @' . $nine]);
+check('a mention of a digit-leading username is accepted', $status === 200, "status {$status}");
+[$status, $body] = $nineApi->call('GET', 'notifications');
+$nineInbox = $body['notifications'] ?? [];
+check('the digit-leading account gets its mention bell too', count(array_filter($nineInbox, static fn (array $n): bool => ($n['kind'] ?? '') === 'mention' && ($n['actor'] ?? '') === $tester)) >= 1, json_encode($nineInbox));
+
 [$status, $body] = $rivalApi->call('GET', 'notifications');
 check('delivering the page clears the bell (second GET is empty)', $status === 200 && ($body['notifications'] ?? []) === [], json_encode($body['notifications'] ?? null));
 [$status, $body] = $rivalApi->call('GET', 'session');

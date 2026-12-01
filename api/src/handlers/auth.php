@@ -220,8 +220,8 @@ function handle_login(array $body): array
 //  - the database stores ONLY sha256(code) - the code itself exists just inside
 //    the e-mail, exactly like a reset token;
 //  - one active code per (user, purpose): a resend replaces the older code;
-//  - wrong guesses are counted per user per window (6 digits = 46,656 combinations
-//    is nothing without a throttle), then 429;
+//  - wrong guesses are counted per user per window (6 digits = 10^6 = one
+//    million combinations, nothing without a throttle), then 429;
 //  - codes expire after 15 minutes; a used code row is deleted immediately.
 
 const VERIFY_CODE_LIFETIME = 900;   // fifteen minutes

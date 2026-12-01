@@ -77,6 +77,15 @@ third-party data, demo accounts only.
   meowlog-draft-* key from localStorage (try/catch). Vitest gains a Composer
   case proving two user ids use two different keys (60 tests).
 
+## Accepted risk: sign-in lockout by anyone
+
+`login_attempt_guard` locks an e-mail address out of sign-in for 15 minutes
+after 5 failed attempts. That means anyone who knows an address can lock its
+owner out briefly (a denial of service against one account). This is a
+deliberate trade-off: without it the password endpoint is brute-forceable,
+which is the worse problem. A locked user can recover through the forgot
+password flow, which has its own separate throttle.
+
 ## Tooling run against the live site
 
 - The two repo suites (smoke 181 checks, PWA 54 checks) act as regression

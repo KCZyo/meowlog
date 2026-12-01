@@ -45,7 +45,7 @@ const NOTIFICATIONS_PAGE = 30;
  */
 function extract_mention_tokens(string $content): array
 {
-    if (preg_match_all('/(?<![\\p{L}\\p{N}])@([\\p{L}][\\p{L}\\p{N}_]{2,29})/u', $content, $found) === false) {
+    if (preg_match_all('/(?<![\\p{L}\\p{N}])@([A-Za-z0-9_]{3,30})/u', $content, $found) === false) {
         return [];
     }
     $tokens = [];

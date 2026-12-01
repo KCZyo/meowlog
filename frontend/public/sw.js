@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v33'; // v33: composer drafts are per user (timeline-{id}) and logout clears every meowlog-draft-* key
+const VERSION = 'meowlog-v34'; // v34: mention links follow the real username rule (digit/underscore starts allowed)
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

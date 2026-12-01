@@ -13,8 +13,8 @@
 --                           replaces the older row for the same pair.
 --   verify_attempts       - wrong-code counter per user per window, the same
 --                           shape as login_attempts, so a 6-digit code cannot be
---                           brute-forced (6^6 = 46,656 guesses is nothing without
---                           this guard).
+--                           brute-forced (6 decimal digits offer only 10^6 =
+--                           1,000,000 guesses, nothing without this guard).
 -- =====================================================================================
 
 ALTER TABLE users

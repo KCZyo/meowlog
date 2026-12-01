@@ -41,12 +41,12 @@ frontend/
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
-  smoke-api.php         234 checks against a running API
+  smoke-api.php         263 checks against a running API
   smtp-spy.php          throwaway SMTP server the smoke suite mails into
   ollama-spy.php        throwaway stand-in for Ollama (assist checks need no GPU)
   verify-pwa.mjs        54 checks against the built app in real Chrome
   ui-dock-check.py      13 checks driving the corner help desk in real Chrome
-  src/__tests__/        56 Vitest + Testing Library component tests (npm test)
+  src/__tests__/        61 Vitest + Testing Library component tests (npm test)
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
 (performance / accessibility / best practices / SEO) - raw report kept at
@@ -253,7 +253,8 @@ moderator cannot change anyone's text; that the 400/404/405 shapes for bad ids, 
 routes and unsupported methods are right; that text which looks like an attack comes back
 as text; and that a deleted post is gone. Afterwards it deletes its own accounts and posts
 unless `--keep` was passed, and it exits non-zero when anything failed. Current result:
-**234 checks, 234 passed** (12 of them the v10 two-factor sign-in step; it also covers search, cursor
+**263 checks, 263 passed** (12 of them the v10 two-factor sign-in step plus the
+2026-12-01 code-review hardening cases; it also covers search, cursor
 pagination, the login throttle, likes, comments (including an author deleting their own),
 the social layer (trending tags, @mentions with the notification bell, the follow graph
 and the Following-only feed),

@@ -11,9 +11,10 @@
 
 import { Link } from 'react-router-dom';
 
-/** The same token rule the server uses: a letter, then letters/digits/underscore,
- *  after whitespace/punctuation/start, 3-30 characters long. */
-const MENTION_TOKEN = /(?<![\p{L}\p{N}])@([\p{L}][\p{L}\p{N}_]{2,29})/gu;
+/** The same token rule the server uses: the username rule itself
+ *  ([A-Za-z0-9_]{3,30}, which may start with a digit or underscore), only after
+ *  whitespace/punctuation/start - never glued onto the end of another word. */
+const MENTION_TOKEN = /(?<![\p{L}\p{N}])@([A-Za-z0-9_]{3,30})/gu;
 
 export default function MentionText({ text }) {
   const parts = [];

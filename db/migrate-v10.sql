@@ -1,8 +1,10 @@
 -- =====================================================================================
 -- db/migrate-v10.sql  -  two-factor sign-in for new accounts
 -- -------------------------------------------------------------------------------------
--- Run on an EXISTING database (the ALTER fails harmlessly the second time with a
--- duplicate column, like the v6 ALTER). No CREATE DATABASE / USE.
+-- Run on an EXISTING database. **Run once only. Never re-run on the live
+-- database.** The ALTER fails a second time with a duplicate column, and tools
+-- that keep going after that failed statement would reach the UPDATE below and
+-- switch two-factor OFF for every account. No CREATE DATABASE / USE.
 --
 --   users.two_factor  -  1 means a password alone is not enough to sign in: the API
 --                        e-mails a 6-digit code (same hashed-code machinery as the

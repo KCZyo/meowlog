@@ -33,6 +33,12 @@ describe('MentionText', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('links usernames that start with a digit or underscore, like the server allows', () => {
+    renderText('hi @9lives and @_cat9');
+    expect(screen.getByRole('link', { name: '@9lives' })).toHaveAttribute('href', '/u/9lives');
+    expect(screen.getByRole('link', { name: '@_cat9' })).toHaveAttribute('href', '/u/_cat9');
+  });
+
   it('renders post text unchanged when there are no mentions', () => {
     renderText('plain post \u{1F63A}');
     expect(screen.getByText('plain post \u{1F63A}')).toBeInTheDocument();

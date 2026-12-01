@@ -144,14 +144,14 @@ function route_requires_login(string $method, array $segments): bool
         return true;
     }
     if ($resource === 'posts') {
-        return ($method === 'POST' && $argument === null)
-            || ($argument !== null && in_array($method, ['PUT', 'DELETE'], true));
-    }
-    // Engagement routes have a third segment (posts/12/like, posts/12/comments):
-    // writing needs a session; reading the comment thread does not. The fourth
-    // segment (posts/12/comments/5 DELETE) is a write by definition.
-    if ($resource === 'posts' && count($segments) >= 3 && $method !== 'GET') {
-        return true;
+        // Review 2026-12-01, task 9.2: one rule instead of two (the old third
+        // segment block below this one was unreachable because this branch
+        // always returns). Every write touching posts needs a session -
+        // creating (POST posts), editing or deleting (PUT/DELETE posts/{id}),
+        // and the engagement writes with a third and fourth segment
+        // (posts/{id}/like, posts/{id}/comments, posts/{id}/comments/{cid}).
+        // Reading - timeline, single post, comment thread - stays public.
+        return $method !== 'GET';
     }
     if ($resource === 'assist' && $method === 'POST') {
         return true; // AI calls are per-account: signed-in only, rate-limited per account
