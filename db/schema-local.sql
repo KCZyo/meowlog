@@ -66,6 +66,111 @@ CREATE TABLE posts (
   CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- ---------------------------------------------------------------------
+-- The blocks below used to live only in the migrate-v5/-v6/-v9 (and v11)
+-- files. They are copied here verbatim so a brand-new database is complete
+-- after schema + seed alone; the migrate-v*.sql files are now only for
+-- upgrading an OLDER database and must not be replayed over this schema
+-- (the plain ALTERs in v6 would die on columns that already exist).
+-- ---------------------------------------------------------------------
+
+-- e-mail reset tokens + forgot-link throttle (migrate-v5)
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(255) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  expires_at INT UNSIGNED NOT NULL,
+  created_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_resets_email (email, expires_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS forgot_attempts (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  email VARCHAR(255) NOT NULL,
+  attempted_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_forgot_attempts (email, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 6-digit e-mail codes (signup / login second factor / password change) and
+-- the wrong-code throttle (migrate-v6); UNIQUE(user_id, purpose) means ONE
+-- live row per purpose - the SEND counter therefore lives in verify_sends.
+CREATE TABLE IF NOT EXISTS email_verifications (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  email VARCHAR(255) NOT NULL,
+  purpose VARCHAR(10) NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  expires_at INT UNSIGNED NOT NULL,
+  created_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uniq_verify_user_purpose (user_id, purpose),
+  KEY idx_verify_email (email, purpose),
+  CONSTRAINT fk_verify_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS verify_attempts (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  attempted_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_verify_attempts (user_id, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- one row per code actually mailed, so the per-account send limit can
+-- actually count (recent_verify_sends prunes + counts here) (migrate-v11)
+CREATE TABLE IF NOT EXISTS verify_sends (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  sent_at INT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_verify_sends (user_id, sent_at),
+  CONSTRAINT fk_verify_sends_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- follow graph, notification inbox, mention index (migrate-v9)
+CREATE TABLE IF NOT EXISTS follows (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  follower_id INT UNSIGNED NOT NULL,
+  followee_id INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  -- one edge per pair: the duplicate guard lives here, like post_likes
+  UNIQUE KEY uq_follows_pair (follower_id, followee_id),
+  KEY idx_follows_followee (followee_id),
+  CONSTRAINT fk_follows_follower FOREIGN KEY (follower_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_follows_followee FOREIGN KEY (followee_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,          -- the RECIPIENT: only they can read this row
+  actor_id INT UNSIGNED NULL,             -- who caused it
+  kind ENUM('mention', 'like', 'comment', 'follow') NOT NULL,
+  post_id INT UNSIGNED NULL,              -- context for the bell row (NULL for plain follow)
+  is_read TINYINT(1) NOT NULL DEFAULT 0,  -- flips when GET notifications delivers the row
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_notifications_inbox (user_id, id),
+  CONSTRAINT fk_notifications_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_actor FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT fk_notifications_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS post_mentions (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  post_id INT UNSIGNED NOT NULL,
+  user_id INT UNSIGNED NOT NULL,          -- the mentioned account (resolved at write time)
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_post_mentions (post_id, user_id),
+  KEY idx_post_mentions_user (user_id),
+  CONSTRAINT fk_post_mentions_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+  CONSTRAINT fk_post_mentions_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
 -- v3: failed sign-ins, so the API can throttle grinding attempts (see migrate-v3.sql).
 CREATE TABLE IF NOT EXISTS login_attempts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,

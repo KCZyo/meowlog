@@ -24,10 +24,12 @@ api/                  PHP API - uploaded to the host as /api/
   src/validation.php  the server-side rules (mirrored by the React forms)
   src/handlers/       auth.php, posts.php, session.php, users.php, admin.php
 db/
-  schema-local.sql        tables for the local XAMPP/MariaDB database
+  schema-local.sql        ALL tables for the local XAMPP/MariaDB database
   schema-nuwebspace.sql   the same tables without CREATE DATABASE/USE, for phpMyAdmin
+                        (the schema files are complete; the migrate-v*.sql files are
+                        only for upgrading an OLDER database, never for a fresh one)
   migrate-v2-admin.sql    one-off ALTERs that bring an older database up to the admin version
-  migrate-v3..v10.sql     later one-off migrations (engagement, reset tokens, e-mail codes, hashtags, assist throttle)
+  migrate-v3..v11.sql     later one-off migrations (engagement, reset tokens, e-mail codes, hashtags, assist throttle)
   seed-demo.sql           four demo accounts and eight demo posts
   seed-social-demo.sql    the follow graph, tags, mentions, notifications and
                           recent posts that make those features visible
@@ -76,8 +78,9 @@ shared host reserves the `/icons/` URL path for its own error pages.
 
 ```powershell
 # 1. Database: schema, then the demo data
-C:\xampp\mysql\bin\mysql.exe -u root < db/schema-local.sql
-C:\xampp\mysql\bin\mysql.exe -u root meowlog < db/seed-demo.sql
+C:\xampp\mysql\bin\mysql.exe --default-character-set=utf8mb4 -u root < db/schema-local.sql
+C:\xampp\mysql\bin\mysql.exe --default-character-set=utf8mb4 -u root meowlog < db/seed-demo.sql
+C:\xampp\mysql\bin\mysql.exe --default-character-set=utf8mb4 -u root meowlog < db/seed-social-demo.sql
 
 # 2. Configuration. api/config.local.php is gitignored; start from the template.
 Copy-Item api\config.example.php api\config.local.php
@@ -303,8 +306,9 @@ and the older `tester...` / `rival...` names), which means alex, mia and sam can
 removed by it. For a completely clean start:
 
 ```powershell
-C:\xampp\mysql\bin\mysql.exe -u root < db/schema-local.sql
-C:\xampp\mysql\bin\mysql.exe -u root meowlog < db/seed-demo.sql
+C:\xampp\mysql\bin\mysql.exe --default-character-set=utf8mb4 -u root < db/schema-local.sql
+C:\xampp\mysql\bin\mysql.exe --default-character-set=utf8mb4 -u root meowlog < db/seed-demo.sql
+C:\xampp\mysql\bin\mysql.exe --default-character-set=utf8mb4 -u root meowlog < db/seed-social-demo.sql
 ```
 
 ---
