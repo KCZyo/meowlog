@@ -18,7 +18,7 @@ jobs:
         with:
           php-version: '8.3'
       - name: Lint every PHP file
-        run: find api tools -name '*.php' -print -exec php -l {} \; | grep -v 'No syntax errors' || true
+        run: find api tools -name '*.php' -print0 | xargs -0 -n1 php -l
 
   frontend-build:
     runs-on: ubuntu-latest
