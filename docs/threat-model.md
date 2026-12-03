@@ -77,6 +77,26 @@ third-party data, demo accounts only.
   meowlog-draft-* key from localStorage (try/catch). Vitest gains a Composer
   case proving two user ids use two different keys (60 tests).
 
+## Changes from the 2026-12-03 code review (round 2)
+
+- Task 3 (registration fails closed): `handle_register()` used to create an
+  `email_verified = 0` account even when SMTP was not configured, then claim
+  a code was on its way although none existed; the newcomer could neither
+  sign in (403) nor resend (503). It now answers 503 before any insert, so
+  no server state can hold a dead-end account - the same fail-closed rule
+  the resend, forgot and sign-in-code guards already follow.
+- Task 3 (stale 2FA marker): `start_user_session()` now unsets `pending_2fa`,
+  so a browser that abandoned a two-factor sign-in cannot carry that marker
+  into a later password-only sign-in for another account.
+- Tasks 1-2 (client state truth): the settings two-factor switch and the
+  bell count now follow the live session instead of freezing at first mount.
+  This is a correctness fix, not a control change, but a settings switch
+  that disagrees with the real `two_factor` flag invites a user to believe
+  the opposite of what protects their account.
+- Task 4 (repeatable local schema): `db/schema-local.sql` now drops all
+  fifteen tables child-first, so re-importing cannot half-fail on a foreign
+  key and leave a mixed-version local database.
+
 ## Accepted risk: sign-in lockout by anyone
 
 `login_attempt_guard` locks an e-mail address out of sign-in for 15 minutes
