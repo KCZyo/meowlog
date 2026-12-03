@@ -8,8 +8,10 @@ desktop 1440x900 and mobile 390x844.
 
 `MeowLogWireframes_Desktop.pdf` and `MeowLogWireframes_Mobile.pdf` (13 pages each)
 are the full working decks for the design phase. The Part 1 submission itself is a
-single document: it embeds a composite of the key screens (Figure 3) instead of
-pointing at these PDFs, because supplementary files are not marked.
+single document: it embeds four composites built from these PNGs - Figure 3 (mobile
+core), Figure 4 (mobile account flow), Figure 5 (mobile community) and Figure 6
+(desktop counterparts) - instead of pointing at these PDFs, because supplementary
+files are not marked. Mobile 390x844 is the primary design target.
 
 ## Screens
 | Screen | Route | Notes |
