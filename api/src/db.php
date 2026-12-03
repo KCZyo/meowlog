@@ -41,10 +41,10 @@ function app_config(): array
         // cannot know by itself.
         'app_url' => 'http://localhost:5173',
         // MeowAssist (issue #20): an Ollama base URL served from home through a
-        // free Cloudflare quick tunnel, plus the model name and an optional
-        // shared secret. Empty URL = the feature politely reports itself offline.
+        // free ngrok tunnel, plus the model name and an optional shared secret.
+        // Empty URL = the feature politely reports itself offline.
         'assist_url' => '',
-        'assist_model' => 'gemma3n:e4b',
+        'assist_model' => 'gemma4:e4b',
         'assist_key' => '',
     ];
 

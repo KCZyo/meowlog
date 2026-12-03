@@ -101,6 +101,16 @@ function handle_register(array $body): array
     // guard. If two people register the same username at the same moment, the check
     // can pass for both - the INSERT then hits the UNIQUE key, and error 23000 is
     // turned back into the same friendly 400 instead of leaking through as a 500.
+    //
+    // Review 2026-12-03, task 3: fail closed BEFORE creating anything, exactly like
+    // email/resend, the two-factor login step and password/forgot already do.
+    // Registration always ends with the newcomer redeeming the e-mailed signup code,
+    // so a server without SMTP must say so up front: the old code created the
+    // account, sent no code, still promised one, and left the newcomer locked out
+    // of /verify-email (503) and out of sign-in (403) with no way back in.
+    if (!mail_configured()) {
+        throw new ApiException('Registration needs verification e-mail, which is not switched on on this server.', 503);
+    }
     try {
         $statement = db()->prepare('INSERT INTO users (username, email, password_hash) VALUES (:username, :email, :password_hash)');
         $statement->execute([
@@ -120,14 +130,14 @@ function handle_register(array $body): array
     // email_verified stays 0 (the column default) until the code is redeemed.
     $newId = (int) db()->lastInsertId();
 
-    if (mail_configured()) {
-        $sent = create_and_send_verify_code($newId, $email, 'signup');
-        if (!$sent) {
-            // Be honest, and leave nothing behind: no account without the mail that
-            // can activate it.
-            db()->prepare('DELETE FROM users WHERE id = :id')->execute([':id' => $newId]);
-            throw new ApiException('The confirmation e-mail could not be sent right now. Please try again later.', 502);
-        }
+    // mail_configured() is guaranteed true here (the 503 above runs first), so the
+    // send is unconditional; only its success still needs checking.
+    $sent = create_and_send_verify_code($newId, $email, 'signup');
+    if (!$sent) {
+        // Be honest, and leave nothing behind: no account without the mail that
+        // can activate it.
+        db()->prepare('DELETE FROM users WHERE id = :id')->execute([':id' => $newId]);
+        throw new ApiException('The confirmation e-mail could not be sent right now. Please try again later.', 502);
     }
 
     return [

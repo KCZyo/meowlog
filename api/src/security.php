@@ -112,6 +112,11 @@ function require_csrf_token(): void
 function start_user_session(int $userId): void
 {
     session_regenerate_id(true);
+    // Review 2026-12-03, task 3: a full sign-in also wipes any leftover
+    // "waiting for the second factor" mark from an abandoned two-factor attempt
+    // in this same browser. The mark carries its own user id so it could never
+    // be redeemed for the wrong account, but a fresh session should carry none.
+    unset($_SESSION['pending_2fa']);
     $_SESSION['user_id'] = $userId;
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
