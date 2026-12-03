@@ -53,6 +53,9 @@ export default function ForgotPasswordPage() {
               onChange={(event) => setEmail(event.target.value)}
               placeholder="you@example.com"
               autoComplete="email"
+              // Review 2026-12-03, task 2: every other form labels its fields;
+              // a placeholder alone is not read out by screen readers.
+              aria-label="Email address"
               required
               style={{ flex: 1, padding: '9px 12px', border: '2px solid var(--meow-line)', borderRadius: 'var(--meow-radius)' }}
             />

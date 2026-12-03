@@ -62,9 +62,13 @@ export default function ResetPasswordPage() {
           <AuthSub>At least {MIN_PASSWORD_LENGTH} characters - the cats check it twice.</AuthSub>
           {error && <StatusMessage variant="error">{error}</StatusMessage>}
           <form onSubmit={submit}>
+            {/* Review 2026-12-03, task 2: labelled for assistive tech like every
+                other form on the site - a placeholder alone is not announced. */}
             <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+                   aria-label="New password"
                    placeholder="New password" autoComplete="new-password" style={fieldStyle} required />
             <input type="password" value={again} onChange={(e) => setAgain(e.target.value)}
+                   aria-label="Repeat new password"
                    placeholder="Repeat it" autoComplete="new-password" style={fieldStyle} required />
             <button type="submit" disabled={busy || password.length < MIN_PASSWORD_LENGTH}
                     style={{ marginTop: 12, padding: '9px 14px', border: '2px solid var(--meow-primary)', borderRadius: 'var(--meow-radius)', background: 'var(--meow-primary)', color: 'var(--meow-on-primary)', fontWeight: 600, cursor: 'pointer' }}>

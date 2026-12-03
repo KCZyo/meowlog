@@ -36,7 +36,10 @@ const Stats = styled.p`
   }
 `;
 
-export default function MePage({ user, sessionLoaded }) {
+// Review 2026-12-03, task 2: the composer on this page is the timeline's own, so
+// the MeowAssist flag has to travel through here too or the "Shorten with
+// MeowAssist" button only appears on /timeline.
+export default function MePage({ user, sessionLoaded, assistAvailable = false }) {
   const [posts, setPosts] = useState(null);
   const [stats, setStats] = useState(null); // {followers, following}
   const [error, setError] = useState('');
@@ -109,7 +112,7 @@ export default function MePage({ user, sessionLoaded }) {
       {/* Posting from your own page: the same composer as the timeline, so
           "My posts" is a complete home for your own content - create here,
           edit/delete below. */}
-      <Composer onCreated={postCreated} draftOwnerId={user.id} />
+      <Composer onCreated={postCreated} assistAvailable={assistAvailable} draftOwnerId={user.id} />
 
       {error && <StatusMessage variant="error">{error}</StatusMessage>}
       {!error && posts === null && <StatusMessage variant="loading">Loading your posts…</StatusMessage>}

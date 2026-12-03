@@ -146,6 +146,27 @@ export default function App() {
       .finally(() => setSessionLoaded(true));
   }, []);
 
+  // Review 2026-12-03, task 2: the sign-in/sign-up pages only hand over the account
+  // object, which carries no unread-notification count — so after signing in from
+  // /signin or finishing /verify-email the bell stayed at 0 until a full page
+  // reload. Every page that signs somebody in comes through here instead: take the
+  // account they hand us right away, then ask the session endpoint once more so the
+  // bell count (and the assist availability flag) arrive with the fresh session.
+  function handleSignedIn(account) {
+    setUser(account);
+    getSession()
+      .then((session) => {
+        if (session.user) {
+          setUser(session.user);
+          setAssistAvailable(session.assistAvailable === true);
+          setUnreadCount(session.unreadNotifications || 0);
+        }
+      })
+      .catch(() => {
+        /* the account they handed us still stands; the bell just stays quiet */
+      });
+  }
+
   // Keeps the offline banner in step with the browser.
   useEffect(() => {
     const goOnline = () => setOnline(true);
@@ -190,9 +211,9 @@ export default function App() {
                 }
               />
               <Route path="/timeline" element={<TimelinePage user={user} assistAvailable={assistAvailable} />} />
-              <Route path="/signin" element={<SignInPage onSignedIn={setUser} />} />
-              <Route path="/register" element={<RegisterPage onSignedIn={setUser} />} />
-              <Route path="/verify-email" element={<VerifyEmailPage onSignedIn={setUser} />} />
+              <Route path="/signin" element={<SignInPage onSignedIn={handleSignedIn} />} />
+              <Route path="/register" element={<RegisterPage onSignedIn={handleSignedIn} />} />
+              <Route path="/verify-email" element={<VerifyEmailPage onSignedIn={handleSignedIn} />} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
               <Route path="/about" element={<AboutPage />} />
@@ -212,7 +233,13 @@ export default function App() {
                   />
                 }
               />
-              <Route path="/me" element={<MePage user={user} sessionLoaded={sessionLoaded} />} />
+              <Route
+                path="/me"
+                // Review 2026-12-03, task 2: /me uses the same Composer as the
+                // timeline, so it needs assistAvailable too or the "Shorten with
+                // MeowAssist" button vanishes on this page only.
+                element={<MePage user={user} sessionLoaded={sessionLoaded} assistAvailable={assistAvailable} />}
+              />
               <Route path="/p/:id" element={<PostPage user={user} />} />
               <Route path="/p/:id/edit" element={<EditPostPage user={user} />} />
               <Route
