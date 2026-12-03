@@ -1,6 +1,9 @@
 # MeowLog - Project Status & Requirements Map
-Updated: 2026-12-03 (2026-12-03 review round 2 applied: settings state sync,
-registration fail-closed, repeatable local schema, docs sync; sw meowlog-v36)
+Updated: 2026-12-03 (review round 4 applied: Part 1 cover AI statement names the
+Cline coding agent; GitHub project board Roadmap screenshot embedded as Figure 9;
+live redeployed the same day - tunnelled SFTP, 25 files md5-verified, live now
+serves sw meowlog-v36 + index-C5VnbTUZ.js; migrate-v11 run once on the live DB;
+live API/header probes + fresh Lighthouse 2026-12-03 in tools/)
 
 ## 1. What the assessment asks for (KV6025 Part 1 + Part 2)
 
@@ -67,11 +70,14 @@ Experience / platform
 - Vitest component suite: 65 tests, 10 files - green 2026-12-03.
 - API smoke suite (tools/): 266 checks (incl. the two-factor cases and the
   2026-12-01 review hardening checks); browser PWA
-  suite: 54 checks - re-run
-  against live before submission (Part 1 quotes these counts).
+  suite: 54 checks - local by construction (they seed the local DB), re-run
+  before submission; against live the check ladder is the API auth/timeline/
+  header probes + the PWA install path (Part 1 quotes these counts).
 - GitHub Actions CI on every push: PHP lint + npm build + component suite.
 - STRIDE one-page threat model + ZAP/curl probes (issue #18).
-- Lighthouse mobile: 100 across performance/a11y/best-practices/SEO (saved report).
+- Lighthouse live: 2026-11-26 mobile 100/100/100/100; re-audited after the
+  2026-12-03 redeploy - mobile 93/100/100/100, desktop 99/100/100/100
+  (performance/a11y/best-practices/SEO); both JSON reports saved in tools/.
 - Figma wireframe set: 13 screens x desktop 1440x900 + mobile 390x844 (issue #19
   closed; share link in the issue; PDFs + SVG sources in figma-wireframes/).
   Re-exported 2026-11-30: auth screens annotate the two-factor code step; mascot
@@ -99,8 +105,9 @@ Open:
 - #22 submission packages - zips built + verified (kept OPEN for the 2027-01-20
   live-URL smoke; owner to confirm before closing).
 - #28 Part 1 final proof + roadmap screenshot + submit - Part 1 content review
-  done (see Part 1 review notes); needs: roadmap screenshot from GitHub project,
-  optional small content updates, final proof pass, upload before 14 Jan 16:00.
+  done (see Part 1 review notes); roadmap screenshot DONE (project board
+  Roadmap view embedded as Figure 9, 2026-12-03); still needs: final proof
+  pass, upload before 14 Jan 16:00.
 
 ## 6. Known deferred / out of scope
 - Offline posting & sync; image/upload posts; DM; emoji search libraries/stickers.

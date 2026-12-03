@@ -92,3 +92,24 @@ mail() call returned: false              ← mail() 存在但無 MTA，實際送
 2. **但 outbound SMTP/SMTPS 到 Gmail (465/587) 係 OPEN** → future password-reset 技術上可行，做法係 PHP 直接 openssl socket + SMTP AUTH 到 Gmail App Password（唔使 third-party API key，免費，符合 taught stack）。
 3. 代價：要喺 repo/config 儲一個 Gmail app password（config.nuwebspace.php 已 gitignore，可接受）；Gmail 對 send-only 帳號有 quota，demo 量完全夠。
 4. 如 Part 2 時間不夠，現行 design（冇 self-service reset，admin 幫手 reset + login throttle 防撞庫）已經係 defensible 嘅 platform-constraint 決定，加唔加都講得通。
+
+---
+
+## SFTP 實際可通嘅路（2026-12-03 實測補記）
+
+2026-12-03 redeploy 時發現：**直接 `paramiko` 連 `nuwebspace.co.uk:22` 開 SFTP 一定死**
+（auth 成功但 subsystem EOF / exec denied —— edge 主機根本冇 SFTP subsystem）。
+WinSCP 個 saved session `w26047798@w26047798` 之前就預咗正確玩法：
+**先 SSH tunnel 去 `nuwebspace.co.uk`，再由 tunnel 內部連 `w26047798:22`，SFTP 喺個內層主機上面。**
+
+paramiko 重現（2026-12-03 用呢個方法 upload 晒 25 檔，md5 逐檔 OK，live 即刻見 sw v36）：
+
+```python
+edge = paramiko.SSHClient(); edge.connect("nuwebspace.co.uk", username=..., password=...)
+ch = edge.get_transport().open_channel("direct-tcpip", ("w26047798", 22), ("127.0.0.1", 0))
+inner = paramiko.SSHClient(); inner.connect("w26047798", username=..., password=..., sock=ch)
+sftp = inner.open_sftp()   # /var/www/html 呢先係 web root
+```
+
+- web root 係 `/var/www/html`（唔係 public_html）；`api/config.php` 同其他 site 唔好碰
+- 2026-12-03 上傳清單：webroot 10 檔（index.html/sw.js/assets 2 檔/manifest/offline/robots/.htaccess/pwa-icons 2 檔）+ api 15 檔（index.php/.htaccess/src/**）
