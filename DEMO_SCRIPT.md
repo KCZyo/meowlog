@@ -63,7 +63,7 @@
   App.jsx：session state 喺最頂、routes、「Waking the cats...」係 load 緊 session。api.js：一個 fetch wrapper、自動附 CSRF token、error 有 typed code 俾 page 顯示。sw.js：app shell precache（offline shell）、API 永遠唔 cache——離線時個 list 會講明要連線，唔會 show 過時 data；version bump（meowlog-v36）自動清舊 cache。
 
 13:50 - 15:00  Testing + deploy + wrap
-  Show 一個 Vitest file 行 green（npm test）。Deploy：build 出 dist + api rsync 去 nuwebspace；.htaccess rewrite /api/* 去 api/index.php；DB 喺 nuwebspace_db。結尾：「多謝观看。」
+  Show 一個 Vitest file 行 green（npm test）。Deploy：build 出 dist + api rsync 去 nuwebspace；web-root .htaccess 負責 SPA deep-link fallback，api/.htaccess 封鎖 api/ 入面除 index.php 外所有檔，API 用 ?meowlog_route=... 路由；DB 喺 nuwebspace_db。結尾：「多謝觀看。」
 
 ## 錄影前 checklist
 [ ] Live 網站用 fresh browser profile 開到（hard refresh，SW v36）

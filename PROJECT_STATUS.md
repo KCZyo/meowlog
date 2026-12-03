@@ -84,8 +84,9 @@ Experience / platform
 - DEMO_SCRIPT.md (15-min plan, live-site click path, code walkthrough order)
 - Part 1 report: `../MeowLog_Part1_v12_2026-12-03.docx` (word count excluding the
   cover page confirmed below 2200; see the report's own cover) - v12 embeds the
-  implemented-design wireframe composite (Figure 3) and an author-created schema
-  diagram (Figure 5), and answers the 2026-12-03 review points
+  implemented-design Figma wireframe composites (Figures 3-6, mobile-first), the
+  architecture diagram (Figure 7, AI) and an author-created schema diagram
+  (Figure 8), and answers the 2026-12-03 review points
 - figma-wireframes/: MeowLogWireframes_Desktop.pdf, MeowLogWireframes_Mobile.pdf,
   ShareLink_AnyoneCanView.txt, svg/ (26), png/ (26), gen_wireframes.py,
   build_pdfs.py

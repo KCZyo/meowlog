@@ -133,8 +133,9 @@
 
 13:50 - 15:00  Testing + deploy + wrap
   Show one Vitest file running green (npm test). Deploy: build dist + rsync
-  api/ to nuwebspace; .htaccess rewrites /api/* to api/index.php; the DB
-  lives on nuwebspace_db. Close: "Thank you."
+  api/ to nuwebspace; web-root .htaccess handles SPA deep-link fallback,
+  api/.htaccess blocks everything in api/ except index.php, and routes travel
+  via ?meowlog_route=...; the DB lives on nuwebspace_db. Close: "Thank you."
 
 ## Checklist before recording
 [ ] Live site loads from a fresh profile (hard refresh, SW v36)

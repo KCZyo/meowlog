@@ -120,7 +120,7 @@ it is filled) are the controls for that model.
 
 ## Tooling run against the live site
 
-- The two repo suites (smoke 181 checks, PWA 54 checks) act as regression
+- The two repo suites (smoke 266 checks, PWA 54 checks) act as regression
   tests for every mitigation above - re-runnable by the marker.
 - Manual header probes (CSP, X-Content-Type-Options, Referrer-Policy via PHP
   `header()` + a CSP meta in index.html, because the host front layer ignores
