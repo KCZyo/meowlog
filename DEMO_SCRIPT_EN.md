@@ -80,16 +80,17 @@
   "React SPA (Vite + React Router + Emotion styled-components) served as
   static files; a PHP 8 JSON API on the same host; MariaDB; PWA service
   worker." Point at: frontend/src (47 files), api/index.php as the router,
-  api/src/handlers (8 handlers), api/src/security.php. Mention Vitest: 56
-  component tests in 8 files (npm test).
+  api/src/handlers (8 handlers), api/src/security.php. Mention Vitest: 65
+  component tests in 10 files (npm test).
 
 6:30 - 8:00  Auth + session security (api/src/security.php + auth.php)
   Show: session_start_secure (httponly + samesite + secure cookie), bcrypt
   via password_hash, one generic failure message (never reveals whether an
   e-mail exists), throttling after five failures, CSRF token required on
   every change, admin role re-checked per request. The 6-digit e-mail code
-  flow (verification + password change) and SMTPS mail (mailer.php +
-  PHPMailer, because the host has no working mail()).
+  flow (verification + password change) and SMTPS mail (mailer.php is a
+  hand-written SMTPS socket client over stream_socket_client, because the
+  host has no working mail() - no third-party mail library involved).
 
 8:00 - 9:30  Posts API (api/src/handlers/posts.php)
   handle_posts_list: cursor pagination (read_timeline_cursor), search, scope
@@ -115,7 +116,7 @@
   plain text, output capped at 700 code points. The quota ledger
   (assist_call_count / assist_record_call: 10 calls per account per 15
   minutes) is checked BEFORE any outbound request. The model runs on a
-  personal Mac mini serving Ollama (gemma3n:e4b) through a Cloudflare quick
+  personal Mac mini serving Ollama (gemma4:e4b) through an ngrok
   tunnel - no per-call cost, and no post content reaches a commercial API.
   With no URL in config the feature hides itself (the session API returns
   assistAvailable:false and Coco is not rendered). "Summarise and rewrite
@@ -128,7 +129,7 @@
   typed error codes the pages turn into visible messages. sw.js: the app
   shell is precached (offline shell), the API is never cached - lists
   explain the connection need instead of showing stale data; a version bump
-  (meowlog-v31) clears old caches.
+  (meowlog-v36) clears old caches.
 
 13:50 - 15:00  Testing + deploy + wrap
   Show one Vitest file running green (npm test). Deploy: build dist + rsync
@@ -136,7 +137,7 @@
   lives on nuwebspace_db. Close: "Thank you."
 
 ## Checklist before recording
-[ ] Live site loads from a fresh profile (hard refresh, SW v31)
+[ ] Live site loads from a fresh profile (hard refresh, SW v36)
 [ ] Two tabs signed in (mia + alex), moderator tab optional
 [ ] Phone-width window ready (390x844)
 [ ] VS Code second window with files pinned: security.php, posts.php,

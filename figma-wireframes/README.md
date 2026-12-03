@@ -1,12 +1,15 @@
 # MeowLog Figma wireframes
 
 Low-fidelity SVG wireframes for Figma import, regenerated from the **shipped app**
-(service worker meowlog-v31; refreshed 2026-11-30 for v10 - the auth screens now
-show the two-factor sign-in step). 26 artboards: 13 screens x desktop 1440x900
-and mobile 390x844.
+(service worker meowlog-v36; refreshed 2026-12-01 after the first review round -
+comment copy now reads 50 per post / 3 each, and the settings screens show the
+two-factor card - and re-exported again 2026-12-03). 26 artboards: 13 screens x
+desktop 1440x900 and mobile 390x844.
 
-The two print-ready decks referenced by the Part 1 report are
-`MeowLogWireframes_Desktop.pdf` and `MeowLogWireframes_Mobile.pdf` (13 pages each).
+`MeowLogWireframes_Desktop.pdf` and `MeowLogWireframes_Mobile.pdf` (13 pages each)
+are the full working decks for the design phase. The Part 1 submission itself is a
+single document: it embeds a composite of the key screens (Figure 3) instead of
+pointing at these PDFs, because supplementary files are not marked.
 
 ## Screens
 | Screen | Route | Notes |

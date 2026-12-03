@@ -37,7 +37,8 @@ frontend/
   index.html            the shell: title, theme colour, manifest, icons
   public/               manifest.webmanifest, sw.js, offline.html, pwa-icons/
   src/                  App.jsx, pages/, components/, api.js, constants.js, styles,
-                        __tests__/ (Vitest component suite, npm test)
+                        src/__tests__/ (65 Vitest + Testing Library component
+                        tests in 10 files, npm test)
   .env.production       points the built app at /api/index.php?meowlog_route=
 _deploy/                the exact upload copy for nuwebspace (see DEPLOY_nuwebspace.md)
 tools/
@@ -46,15 +47,14 @@ tools/
   ollama-spy.php        throwaway stand-in for Ollama (assist checks need no GPU)
   verify-pwa.mjs        54 checks against the built app in real Chrome
   ui-dock-check.py      13 checks driving the corner help desk in real Chrome
-  src/__tests__/        63 Vitest + Testing Library component tests (npm test)
-
-Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
-(performance / accessibility / best practices / SEO) - raw report kept at
-tools/lighthouse-live-2026-11-26.json; open it at https://googlechrome.github.io/lighthouse/viewer/
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
   db-cleanup.php        look inside the database / remove smoke-test leftovers
   make-icons.ps1        regenerates the PWA icon PNGs from the cat-balloon mark
 ```
+
+Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
+(performance / accessibility / best practices / SEO) - raw report kept at
+tools/lighthouse-live-2026-11-26.json; open it at https://googlechrome.github.io/lighthouse/viewer/
 
 The cat mark is one consistent drawing - an emoji-style cat head on a balloon string
 (ears with pale inner triangles, big eyes with catchlights, blush, "w" mouth, whiskers) -
@@ -102,6 +102,16 @@ return [
 Configuration is layered inside `api/src/db.php`: defaults, then `api/config.php`
 (the hosting), then `api/config.local.php` (this machine). Only the template is committed,
 so real credentials never reach the repository.
+
+Review 2026-12-03, task 5 note: the config above is enough to browse and to sign in as
+the four seeded demo accounts (their seeded flag is two_factor = 0, so no e-mail is
+needed). Registration, two-factor sign-in and the password-reset flow all mail a code:
+without SMTP keys the API answers them with an honest 503 instead of creating accounts
+nobody can activate. To try those flows locally, copy the four `smtp_*` / `mail_from`
+keys from `api/config.example.php` into `api/config.local.php` and point them at the
+bundled throwaway server `tools/smtp-spy.php` (plain SMTP on 127.0.0.1:2525, accepts any
+credentials, prints every message it receives) - exactly the setup `api/config.smoke.php`
+uses when the smoke suite runs.
 
 ```powershell
 # 3. The API on port 8080 (api/ is its web root)
@@ -171,7 +181,7 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | Route | Method | Sign-in | Notes |
 | --- | --- | --- | --- |
 | `session` | GET | no | who is signed in (including the role), plus the CSRF token |
-| `register` | POST | no | username 3-30 chars, valid email, password 8+; signs the newcomer in; always role `user` |
+| `register` | POST | no | username 3-30 chars, valid email, password 8+; creates a **pending** account and e-mails a 6-digit signup code (nobody is signed in until it is redeemed); always role `user` |
 | `login` | POST | no | failure always says `Invalid email or password.`; accounts with two-factor ON answer `twoFactorRequired` plus a mailed code instead of a session |
 | `logout` | POST | yes | destroys the session server-side |
 | `password` | POST | yes | the current password has to verify, then the session id is replaced |
@@ -182,15 +192,15 @@ runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is
 | `two-factor/verify` | POST | no | redeems the 6-digit sign-in code; only then does the session open |
 | `two-factor` | POST | yes | the /settings switch: flip two-factor sign-in on or off |
 | `password/send-code` | POST | yes | the 6-digit code that unlocks a change on /settings |
-| `posts` | GET | no | up to 50 newest **visible** posts, `ORDER BY created_at DESC, id DESC` |
+| `posts` | GET | no | the newest **visible** posts, five per cursor page (`ORDER BY created_at DESC, id DESC` + `before` cursor); a `?q=` search instead answers up to 50 matches |
 | `posts` | POST | yes | 1-280 code points, each emoji counting once |
 | `posts/:id` | GET | no | one post; a hidden post answers 404 unless you wrote it |
-| `posts/:id/comments` | GET/POST | POST needs sign-in | the thread (oldest first, capped at 20) / add a comment under the same 280-code-point rule |
+| `posts/:id/comments` | GET/POST | POST needs sign-in | the thread (oldest first, capped at 50 per post and 3 per account) / add a comment under the same 280-code-point rule |
 | `posts/:id/comments/:cid` | DELETE | yes | the author removes their own comment; anyone else gets 403 |
 | `posts/:id` | PUT | yes | author only (403 otherwise); `created_at` does not move |
 | `posts/:id` | DELETE | yes | author only |
 | `users/:username` | GET | no | profile plus that account's visible posts, never an email or a hash |
-| `assist` | POST | yes | MeowAssist: shorten a draft or summarise the timeline (only when a model URL is configured; 5 calls per 15 minutes) |
+| `assist` | POST | yes | MeowAssist: `shorten` a draft, `summarise` the timeline or `help` (Coco, the help desk) - only when a model URL is configured; 10 calls per account per 15 minutes |
 | `tags/:tag` | GET | no | one cursor page of visible posts carrying that hashtag (normalised lower-case) |
 | `trending` | GET | no | the most-used hashtags of the past seven days (visible posts only) |
 | `notifications` | GET | yes | the signed-in account's inbox; delivering a row marks it read. This GET is on the sign-in guard list - a private inbox is not public just because the verb is GET |
@@ -366,7 +376,7 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
 - No private messages, user blocks or image uploads. Likes, comments (an author may
   delete their own), signup confirmation codes, change-password codes and password reset
   by e-mail DO exist (one like per account per post enforced by a UNIQUE key, comments
-  share the 280-code-point rule and are capped at 20 per post, every code and reset token
+  share the 280-code-point rule and are capped at 50 per post with 3 per account, every code and reset token
   is stored only as SHA-256 and is single-use); so does the social layer - a follow graph
   with a Following-only feed, @mentions, trending tags and a notification bell (a mention
   notifies each resolved account once per post, deduplicated in the INSERT itself, and
@@ -382,5 +392,5 @@ The step-by-step runbook (in Chinese, with the post-upload verification ladder) 
   audit log of moderation actions are natural next steps but were left out on purpose to
   keep the extension explainable.
 - Offline means "the pages you have already opened", not a queue that posts later.
-- The API is a small hand-written router rather than a framework: enough for these
-  fourteen routes, and every line is explainable in the demo video.
+- The API is a small hand-written router rather than a framework: enough for the
+  API routes, and every line is explainable in the demo video.

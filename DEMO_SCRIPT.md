@@ -42,10 +42,10 @@
 # PART B - Implementation walkthrough（淨係 key code）5:00 - 15:00
 
 5:00 - 6:30  Stack + repo 結構（tree 展示一次）
-  「React SPA（Vite + React Router + Emotion styled-components）做靜態檔；PHP 8 JSON API 同一個 host；MariaDB；PWA service worker。」指：frontend/src（47 files）、api/index.php（router）、api/src/handlers（8 個 handler）、api/src/security.php。提 Vitest：56 個 component test（8 files，npm test）。
+  「React SPA（Vite + React Router + Emotion styled-components）做靜態檔；PHP 8 JSON API 同一個 host；MariaDB；PWA service worker。」指：frontend/src（47 files）、api/index.php（router）、api/src/handlers（8 個 handler）、api/src/security.php。提 Vitest：65 個 component test（10 files，npm test）。
 
 6:30 - 8:00  Auth + session security（api/src/security.php + auth.php）
-  展示：session_start_secure（httponly + samesite + secure cookie）、bcrypt password_hash、單一 general failure message（唔洩漏 email 存唔存在）、5 次失敗 throttle、CSRF token 每個 change 都要、admin role 每個 request 再 check。6 位 e-mail code 流程（verify + password change）、SMTPS mail（mailer.php + PHPMailer，因為 host 冇 working mail()）。
+  展示：session_start_secure（httponly + samesite + secure cookie）、bcrypt password_hash、單一 general failure message（唔洩漏 email 存唔存在）、5 次失敗 throttle、CSRF token 每個 change 都要、admin role 每個 request 再 check。6 位 e-mail code 流程（verify + password change）、SMTPS mail（mailer.php 係手寫 SMTPS socket client（stream_socket_client），因為 host 冇 working mail()——冇用 PHPMailer 之類第三方 library）。
 
 8:00 - 9:30  Posts API（api/src/handlers/posts.php）
   handle_posts_list：cursor pagination（read_timeline_cursor）、search、scope（All vs Following）。extract_hashtags / sync_post_tags——tag 係 server 端 parse 入自己張表。Owner-only update/delete。db.php 展示 parameterised PDO queries。XSS 重點：前端將 post text 渲染做 text node，永遠唔用 innerHTML。
@@ -57,16 +57,16 @@
   得三個權力：hide、restore、delete——永遠唔能改 post 內容。find_viewable_post 係唯一道閘：hidden post 對除咗作者同 moderator 以外所有人都 404。順手開 /admin 演示（如果時間夠）。
 
 11:20 - 12:40  AI layer（api/src/handlers/assist.php）——重點講 Coco help mode
-  主線：handle_assist 三個 mode——**help（Coco chat）係主力**：固定 system prompt（app fact sheet）、用 <data> tag 包裹個問題送出去（prompt-injection 防線）、answer 以 plain text render、長度截 700 code points。Quota ledger：assist_call_count / assist_record_call，10 次/15 分鐘 per account，check 喺任何 outbound request 之前。模型喺自己部 Mac mini 行 Ollama（gemma3n:e4b），經 Cloudflare quick tunnel——唔花錢、post 內容唔會去 commercial API。Config 冇 url 時 feature 自動隱形（session API 回 assistAvailable:false，前端唔 render Coco）。「summarise 同 rewrite 都係同一個 endpoint 嘅 mode，一略過。」前端 AssistDock.jsx：Coco 三花貓 SVG 用同一套 theme CSS variables，dark mode 自動 flip。
+  主線：handle_assist 三個 mode——**help（Coco chat）係主力**：固定 system prompt（app fact sheet）、用 <data> tag 包裹個問題送出去（prompt-injection 防線）、answer 以 plain text render、長度截 700 code points。Quota ledger：assist_call_count / assist_record_call，10 次/15 分鐘 per account，check 喺任何 outbound request 之前。模型喺自己部 Mac mini 行 Ollama（gemma4:e4b），經 ngrok tunnel——唔花錢、post 內容唔會去 commercial API。Config 冇 url 時 feature 自動隱形（session API 回 assistAvailable:false，前端唔 render Coco）。「summarise 同 rewrite 都係同一個 endpoint 嘅 mode，一略過。」前端 AssistDock.jsx：Coco 三花貓 SVG 用同一套 theme CSS variables，dark mode 自動 flip。
 
 12:40 - 13:50  Frontend state + PWA（frontend/src/App.jsx、api.js、public/sw.js）
-  App.jsx：session state 喺最頂、routes、「Waking the cats...」係 load 緊 session。api.js：一個 fetch wrapper、自動附 CSRF token、error 有 typed code 俾 page 顯示。sw.js：app shell precache（offline shell）、API 永遠唔 cache——離線時個 list 會講明要連線，唔會 show 過時 data；version bump（meowlog-v31）自動清舊 cache。
+  App.jsx：session state 喺最頂、routes、「Waking the cats...」係 load 緊 session。api.js：一個 fetch wrapper、自動附 CSRF token、error 有 typed code 俾 page 顯示。sw.js：app shell precache（offline shell）、API 永遠唔 cache——離線時個 list 會講明要連線，唔會 show 過時 data；version bump（meowlog-v36）自動清舊 cache。
 
 13:50 - 15:00  Testing + deploy + wrap
   Show 一個 Vitest file 行 green（npm test）。Deploy：build 出 dist + api rsync 去 nuwebspace；.htaccess rewrite /api/* 去 api/index.php；DB 喺 nuwebspace_db。結尾：「多謝观看。」
 
 ## 錄影前 checklist
-[ ] Live 網站用 fresh browser profile 開到（hard refresh，SW v31）
+[ ] Live 網站用 fresh browser profile 開到（hard refresh，SW v36）
 [ ] 兩個 tab 已簽入（mia + alex），moderator tab 自選
 [ ] 手機寬度 window 預備好（390x844）
 [ ] VS Code 第二 window pin 好：security.php、posts.php、social.php、admin.php、assist.php、AssistDock.jsx、App.jsx、api.js、sw.js

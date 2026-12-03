@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v35'; // v35: mention regex end boundary, settings OFF-password field before the button, logout always sweeps drafts
+const VERSION = 'meowlog-v36'; // v36: settings two-factor switch follows the session, /me keeps the MeowAssist composer, sign-in refreshes the bell count, reset forms labelled
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

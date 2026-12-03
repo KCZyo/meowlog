@@ -1,5 +1,6 @@
 # MeowLog - Project Status & Requirements Map
-Updated: 2026-11-30 (v10 two-factor sign-in shipped; wireframe decks re-exported)
+Updated: 2026-12-03 (2026-12-03 review round 2 applied: settings state sync,
+registration fail-closed, repeatable local schema, docs sync; sw meowlog-v36)
 
 ## 1. What the assessment asks for (KV6025 Part 1 + Part 2)
 
@@ -38,7 +39,7 @@ Core
   with edit/delete + link to own public profile.
 - My profile (account menu): own public page /u/:name exactly as visitors see it.
 - Engagement: one like per account per post (optimistic UI), comment threads
-  (280 cp, max 20/post, author-delete), comment counts on cards.
+  (280 cp, max 50/post with 3/account, author-delete), comment counts on cards.
 - Hashtags: server-parsed, tag pages, weekly trending panel (last 7 days).
 - Mentions: @name resolves to accounts, feeds notifications.
 - Notifications: bell + unread badge + Alerts tab (mentions/likes/replies/follows).
@@ -63,7 +64,7 @@ Experience / platform
   403 on the host; CSRF token on every change; httponly/samesite session cookie.
 
 ## 3. Quality evidence
-- Vitest component suite: 63 tests, 10 files - green 2026-12-01.
+- Vitest component suite: 65 tests, 10 files - green 2026-12-03.
 - API smoke suite (tools/): 266 checks (incl. the two-factor cases and the
   2026-12-01 review hardening checks); browser PWA
   suite: 54 checks - re-run
@@ -81,9 +82,10 @@ Experience / platform
 - C:\Users\hung\Desktop\KV6025_Porject\submission\meowlog-backend.zip (16 files;
   config.php/local/nuwebspace/smoke excluded, credential-scanned clean)
 - DEMO_SCRIPT.md (15-min plan, live-site click path, code walkthrough order)
-- Part 1 report: `../MeowLog_Part1_v10_2026-11-30.docx` (whole-doc 2177 words
-  incl. cover, body 2037; limit 2200) - v10 adds the two-factor sign-in feature
-  (sections 2.2/3.3, evidence row 10) and the wireframe-deck reference
+- Part 1 report: `../MeowLog_Part1_v12_2026-12-03.docx` (word count excluding the
+  cover page confirmed below 2200; see the report's own cover) - v12 embeds the
+  implemented-design wireframe composite (Figure 3) and an author-created schema
+  diagram (Figure 5), and answers the 2026-12-03 review points
 - figma-wireframes/: MeowLogWireframes_Desktop.pdf, MeowLogWireframes_Mobile.pdf,
   ShareLink_AnyoneCanView.txt, svg/ (26), png/ (26), gen_wireframes.py,
   build_pdfs.py
