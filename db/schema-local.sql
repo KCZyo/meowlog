@@ -19,7 +19,24 @@ CREATE DATABASE IF NOT EXISTS meowlog
 USE meowlog;
 
 -- Local development stays repeatable: the tables are re-created on every import.
--- posts comes first because its foreign key points at users.
+-- Review 2026-12-03, task 4: the children must go before posts and users, or the
+-- import fails on a foreign-key error the moment any child table exists from an
+-- earlier round. The list mirrors every CREATE TABLE below, children first
+-- (reverse dependency order), posts before users because posts' key points at
+-- users. IF EXISTS keeps the very first import on an empty database just as quiet.
+DROP TABLE IF EXISTS verify_sends;
+DROP TABLE IF EXISTS verify_attempts;
+DROP TABLE IF EXISTS email_verifications;
+DROP TABLE IF EXISTS forgot_attempts;
+DROP TABLE IF EXISTS password_resets;
+DROP TABLE IF EXISTS assist_attempts;
+DROP TABLE IF EXISTS login_attempts;
+DROP TABLE IF EXISTS post_mentions;
+DROP TABLE IF EXISTS notifications;
+DROP TABLE IF EXISTS follows;
+DROP TABLE IF EXISTS post_tags;
+DROP TABLE IF EXISTS post_comments;
+DROP TABLE IF EXISTS post_likes;
 DROP TABLE IF EXISTS posts;
 DROP TABLE IF EXISTS users;
 
