@@ -65,4 +65,45 @@ describe('SettingsPage two-factor switch', () => {
     });
     expect(button).not.toBeDisabled();
   });
+
+  // Review 2026-12-03, task 1: opening /settings directly means the page mounts
+  // while the session is still being read (user null). The switch must follow the
+  // account once it arrives instead of staying locked to the first-mount value.
+  it('shows ON after the session arrives late (direct open of /settings)', async () => {
+    const view = render(
+      <MemoryRouter>
+        <SettingsPage user={null} sessionLoaded={false} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/Checking your session/i)).toBeInTheDocument();
+    view.rerender(
+      <MemoryRouter>
+        <SettingsPage
+          user={{ id: 1, username: 'alex', role: 'user', twoFactor: true }}
+          sessionLoaded
+        />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('button', { name: /Turn two-factor OFF/ })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Confirm your current password/i)).toBeInTheDocument();
+  });
+
+  it('reports the new flag to App when the factor is toggled', async () => {
+    api.setTwoFactor.mockResolvedValue({ ok: true, twoFactor: false });
+    const onTwoFactorChanged = vi.fn();
+    render(
+      <MemoryRouter>
+        <SettingsPage
+          user={{ id: 1, username: 'alex', role: 'user', twoFactor: true }}
+          sessionLoaded
+          onTwoFactorChanged={onTwoFactorChanged}
+        />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText(/Confirm your current password/i), {
+      target: { value: 'MeowLog2026!' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Turn two-factor OFF/ }));
+    await waitFor(() => expect(onTwoFactorChanged).toHaveBeenCalledWith(false));
+  });
 });

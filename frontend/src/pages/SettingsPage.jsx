@@ -7,7 +7,7 @@
 // a live session still cannot take the account over silently.
 // =====================================================================================
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import styled from '@emotion/styled';
 import StatusMessage from '../components/StatusMessage.jsx';
@@ -53,7 +53,7 @@ const Go = styled.button`
   }
 `;
 
-export default function SettingsPage({ user, sessionLoaded }) {
+export default function SettingsPage({ user, sessionLoaded, onTwoFactorChanged }) {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [repeat, setRepeat] = useState('');
@@ -65,6 +65,14 @@ export default function SettingsPage({ user, sessionLoaded }) {
   // The two-factor switch mirrors the server flag (session GET carries twoFactor);
   // accounts seeded before migrate-v10 start off, every new signup starts on.
   const [twoFactor, setTwoFactorOn] = useState(Boolean(user && user.twoFactor));
+  // Review 2026-12-03, task 1: useState only captures the value at first mount, so
+  // opening /settings directly (user still null while the session is being read)
+  // used to lock the switch to OFF even for two-factor accounts. Re-sync whenever
+  // the account or its flag arrives/changes, and the App keeps the same flag in its
+  // own user state via onTwoFactorChanged, so leaving and returning cannot revert.
+  useEffect(() => {
+    setTwoFactorOn(Boolean(user && user.twoFactor));
+  }, [user?.id, user?.twoFactor]);
   const [twoFactorDone, setTwoFactorDone] = useState('');
   // Turning the factor OFF is a downgrade, so the API asks for the current
   // password the same way the change-password form does. This field only shows
@@ -78,6 +86,9 @@ export default function SettingsPage({ user, sessionLoaded }) {
     try {
       const result = await setTwoFactor(!twoFactor, twoFactor ? offPassword : '');
       setTwoFactorOn(Boolean(result.twoFactor));
+      // Keep App's copy of the account in step so a trip to /timeline and back
+      // cannot show the stale flag (review 2026-12-03, task 1).
+      onTwoFactorChanged?.(Boolean(result.twoFactor));
       setOffPassword('');
       setTwoFactorDone(
         result.twoFactor
@@ -176,17 +187,22 @@ export default function SettingsPage({ user, sessionLoaded }) {
           button (people were clicking the switch without seeing the field),
           and while the factor is on the button stays disabled until the
           field has something in it - an empty attempt would only answer the
-          confusing "not your current password" error. */}
+          confusing "not your current password" error.
+          Review 2026-12-03 task 1: the field now sits inside <Fields> like the
+          change-password labels, so it stops stretching across the whole
+          column and keeps its spacing above the switch button. */}
       {twoFactor && (
-        <Label>
-          Confirm your current password to switch it OFF
-          <Input
-            type="password"
-            value={offPassword}
-            onChange={(event) => setOffPassword(event.target.value)}
-            autoComplete="current-password"
-          />
-        </Label>
+        <Fields>
+          <Label>
+            Confirm your current password to switch it OFF
+            <Input
+              type="password"
+              value={offPassword}
+              onChange={(event) => setOffPassword(event.target.value)}
+              autoComplete="current-password"
+            />
+          </Label>
+        </Fields>
       )}
       <Go type="button" onClick={toggleTwoFactor} disabled={busy || (twoFactor && offPassword === '')}>
         {busy ? 'Working…' : twoFactor ? 'Turn two-factor OFF' : 'Turn two-factor ON 🔑'}

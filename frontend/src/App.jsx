@@ -217,7 +217,19 @@ export default function App() {
               <Route path="/p/:id/edit" element={<EditPostPage user={user} />} />
               <Route
                 path="/settings"
-                element={<SettingsPage user={user} sessionLoaded={sessionLoaded} onSignedOut={() => setUser(null)} />}
+                element={
+                  <SettingsPage
+                    user={user}
+                    sessionLoaded={sessionLoaded}
+                    onSignedOut={() => setUser(null)}
+                    // Review 2026-12-03, task 1: the page reports two-factor flips
+                    // back here so App's copy of the account stays correct —
+                    // otherwise a trip to /timeline and back would show the stale flag.
+                    onTwoFactorChanged={(enabled) =>
+                      setUser((current) => (current ? { ...current, twoFactor: enabled } : current))
+                    }
+                  />
+                }
               />
               <Route path="/admin" element={<AdminPage user={user} sessionLoaded={sessionLoaded} />} />
               <Route path="*" element={<NotFoundPage />} />
