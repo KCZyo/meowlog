@@ -50,6 +50,9 @@ tools/
   pwa-install-check.py  live-site PWA installability audit over the DevTools Protocol
   db-cleanup.php        look inside the database / remove smoke-test leftovers
   make-icons.ps1        regenerates the PWA icon PNGs from the cat-balloon mark
+  _dbg_reg.py, _rm_check.py, _e2e_clean_flow.py - one-off debug probes kept for
+                        traceability; scratch, not part of any suite (excluded
+                        from the Part 2 submission zip)
 ```
 
 Lighthouse (mobile profile) against the live site on 2026-11-26: **100 / 100 / 100 / 100**
@@ -174,8 +177,11 @@ three-lines button and the account actions behind a person button, both top-righ
 
 ## 5. The API
 
-Base: `api/index.php?meowlog_route=<route>` - query-string mode, because the shared host
-runs nginx in front of PHP and cannot be relied on for rewrites. Every answer is JSON with
+Base: `api/index.php?meowlog_route=<route>` - query-string mode, the proven-safe routing
+on this host (nginx fronts Apache; `.htaccess` works live for the `api/` files-deny rule
+and the web-root SPA fallback - 403/200 verified - but its rewrite and header directives
+are not dependable through the nginx front end, so routing travels as the query string
+and security headers come from PHP). Every answer is JSON with
 `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 | Route | Method | Sign-in | Notes |
