@@ -94,7 +94,10 @@ Experience / platform
   byte-matched HEAD file by file)
 - DEMO_SCRIPT.md (15-min plan, live-site click path, code walkthrough order)
 - Part 1 report: `../MeowLog_Part1_v12_2026-12-03.docx` (word count excluding the
-  cover page confirmed below 2200; see the report's own cover) - v12 embeds the
+  cover page confirmed below 2200; see the report's own cover) - docx metadata
+  scrubbed 2026-12-04 (author/title/last-author now the submitting student; the
+  cover-sheet template's original creator string was removed; body text, page
+  count and the PDF are unchanged) - v12 embeds the
   implemented-design Figma wireframe composites (Figures 3-6, mobile-first), the
   architecture diagram (Figure 7, AI) and an author-created schema diagram
   (Figure 8), and answers the 2026-12-03 review points
