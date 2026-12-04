@@ -118,6 +118,17 @@ was judged not worth the cost. The device lock and the two-factor switch itself
 (the field is now shown before the button and the button stays disabled until
 it is filled) are the controls for that model.
 
+## Accepted risk: registration is not one transaction
+
+The register endpoint inserts the user row and its verification row without a
+BEGIN/COMMIT wrapper. If the process died between the two statements the
+account would exist with `email_verified = 0` and no code row. Reviewed and
+accepted at coursework scale: the UNIQUE keys on username and email are the
+real consistency guard, the cascade constraints clean up the rest, and the
+`email/resend` endpoint re-creates a missing verification row, so the partial
+state self-heals on the next click. The upgrade path if this were production
+code is a transaction around the two inserts.
+
 ## Tooling run against the live site
 
 - The two repo suites (smoke 266 checks, PWA 54 checks) act as regression

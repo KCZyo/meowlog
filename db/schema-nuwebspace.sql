@@ -4,9 +4,11 @@
 -- Run this inside phpMyAdmin on nuwebspace. The hosting panel has already created the
 -- schema, therefore this file deliberately contains NO CREATE DATABASE and NO USE
 -- statement - everything below is the table DDL, identical to schema-local.sql.
+-- Every statement uses IF NOT EXISTS, so an accidental second import is a
+-- complete no-op rather than a mid-file error.
 -- =====================================================================================
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   username VARCHAR(30) NOT NULL,
   email VARCHAR(255) NOT NULL,
@@ -26,7 +28,7 @@ CREATE TABLE users (
   UNIQUE KEY uq_users_email (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE posts (
+CREATE TABLE IF NOT EXISTS posts (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id INT UNSIGNED NOT NULL,
   content VARCHAR(280) NOT NULL,

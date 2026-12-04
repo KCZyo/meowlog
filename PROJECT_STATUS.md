@@ -90,7 +90,8 @@ Experience / platform
 - C:\Users\hung\Desktop\KV6025_Porject\submission\meowlog-backend.zip
   (30 files: api/ + db/ incl. schema + migrations + demo seeds;
   config.php/local/nuwebspace/smoke excluded, credential-scanned clean;
-  sha256 2366806dd5a5e394…, byte-matched HEAD file by file)
+  sha256 29db68edd01574e1… (rebuilt after the schema IF NOT EXISTS fix),
+  byte-matched HEAD file by file)
 - DEMO_SCRIPT.md (15-min plan, live-site click path, code walkthrough order)
 - Part 1 report: `../MeowLog_Part1_v12_2026-12-03.docx` (word count excluding the
   cover page confirmed below 2200; see the report's own cover) - v12 embeds the
