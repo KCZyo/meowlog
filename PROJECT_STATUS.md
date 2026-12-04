@@ -83,11 +83,12 @@ Experience / platform
   Re-exported 2026-11-30: auth screens annotate the two-factor code step; mascot
   overflow fixed; build_pdfs.py added for reproducible exports.
 
-## 4. Submission assets (built 2026-11-28; REBUILT 2026-12-03 from 8083d72)
-- C:\Users\hung\Desktop\KV6025_Porject\submission\meowlog-frontend.zip
+## 4. Submission assets (built 2026-11-28; REBUILT 2026-12-03 from 8083d72;
+##    moved 2026-12-04 into KV6025_Porject\Code_Submission_Part2\)
+- C:\Users\hung\Desktop\KV6025_Porject\Code_Submission_Part2\meowlog-frontend.zip
   (60 files, git-tracked frontend/ incl. src/ + __tests__, no node_modules or
   dist; sha256 398def800abbf354…, byte-matched HEAD file by file)
-- C:\Users\hung\Desktop\KV6025_Porject\submission\meowlog-backend.zip
+- C:\Users\hung\Desktop\KV6025_Porject\Code_Submission_Part2\meowlog-backend.zip
   (30 files: api/ + db/ incl. schema + migrations + demo seeds;
   config.php/local/nuwebspace/smoke excluded, credential-scanned clean;
   sha256 29db68edd01574e1… (rebuilt after the schema IF NOT EXISTS fix),
