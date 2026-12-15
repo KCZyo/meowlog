@@ -2,6 +2,12 @@
 (Spec issue #21: 0-5 min app demo, mobile-first plus responsive desktop;
 5-15 min implementation walkthrough of key code only. Cantonese version: DEMO_SCRIPT.md)
 
+> **v3 sync (2026-12-15)**: the reading source of truth is `DEMO_NARRATION_EN.md` v3
+> (quoted lines below are v1 reference). New narration beats: welcome gate + responsive
+> (S2 - **re-recorded**); mention diff (S3); comment delete + caps (S4); 2FA + reset link
+> + no email/hash leakage (S9); /admin panel + hidden flag + 404 page (S12); smoke 266 +
+> Lighthouse 100x4 + a11y (S15); GitHub repo beat (S8). No speed-up needed - still inside ~15 minutes.
+
 ## Before recording
 - Record the live site: https://w26047798.nuwebspace.co.uk
 - Mobile demo: resize Chrome to 390x844 (DevTools device toolbar, or a narrow
@@ -19,6 +25,8 @@
 # PART A - App demo, mobile-first (0:00 - 5:00)
 
 0:00 - 0:30  What MeowLog is (phone width)
+  Re-take (2026-12-15 final decision): open with identification - "Hello, my name
+  is Chan King Hung, and this is my KV6025 coursework project, MeowLog." Then
   Show the welcome gate at "/" (drifting shapes). "MeowLog is a text
   microblog: 280-character posts, one shared timeline, profiles, a follow
   graph, and an AI helper called MeowAssist. It is a PWA deployed on
@@ -28,20 +36,26 @@
   Sign in as `mia`. Land on the timeline. Point at the bottom tab bar
   (Timeline / About / Alerts / My posts) and the top bar (theme toggle, bell
   with unread badge, account button). Click the theme toggle - dark mode.
-  "The theme and the app shell are cached by the service worker, so pages
-  still open offline."
+  "The choice is saved on the device, and the service worker caches the
+  app shell, so pages still open offline." Close the block with the
+  responsive beat: one
+  desktop-width capture (~1280px) - full-width nav bar, centred content
+  column; below 1024px the links tuck behind the menu button.
 
 1:15 - 2:15  Create a post: create, edit, delete (the My posts flow)
   In the composer type a short post with one hashtag and one emoji - the
   counter counts an emoji as one character. Post it - it appears at the top
   instantly. Then open My posts: the page carries my follower and following
   counts AND the same composer - "this is where I create posts". Edit the
-  post (the timestamp stays) and mention delete asks for confirmation.
+  post (the timestamp stays; changed mentions are diffed, not re-sent) and
+  mention delete asks for confirmation.
 
 2:15 - 3:00  Engage: like, comment, notifications
   Open a post by `alex` (click the timestamp on the card). Like it, add a
-  comment. Switch to the `alex` tab: the bell badge lights up, the Alerts
-  list shows the like and the reply. "Notifications are generated on the
+  comment (the author can delete their own comment; the server caps a
+  thread at 50 per post - any one account takes at most three of them).
+  Switch to the `alex` tab: the bell badge
+  lights up, the Alerts list shows the like and the reply. "Notifications are generated on the
   server, not faked in the client."
 
 3:00 - 3:40  Follow graph + own public page
@@ -80,17 +94,29 @@
   "React SPA (Vite + React Router + Emotion styled-components) served as
   static files; a PHP 8 JSON API on the same host; MariaDB; PWA service
   worker." Point at: frontend/src (47 files), api/index.php as the router,
-  api/src/handlers (8 handlers), api/src/security.php. Mention Vitest: 65
-  component tests in 10 files (npm test).
+  api/src/handlers (8 handlers), api/src/security.php. Then the GitHub beat
+  (~20 s on screen, 2026-12-15 decision): repo home -> commit history ->
+  README -> tools/ folder (real screenshots). Mention Vitest: 65 component
+  tests in 10 files (npm test).
 
 6:30 - 8:00  Auth + session security (api/src/security.php + auth.php)
   Show: session_start_secure (httponly + samesite + secure cookie), bcrypt
   via password_hash, one generic failure message (never reveals whether an
   e-mail exists), throttling after five failures, CSRF token required on
   every change, admin role re-checked per request. The 6-digit e-mail code
-  flow (verification + password change) and SMTPS mail (mailer.php is a
+  flow (verification + password change + optional two-factor sign-in; a
+  password reset sends a one-hour link instead; no response ever exposes
+  email addresses or password hashes) and SMTPS mail (mailer.php is a
   hand-written SMTPS socket client over stream_socket_client, because the
   host has no working mail() - no third-party mail library involved).
+  2FA beat (~15-20 s on screen, 2026-12-15 decision): captured live-site
+  footage plays over "A fresh account enables it by default. Here is that
+  second factor in action." - a freshly registered account
+  (meowlogdemo, two_factor defaults ON): sign-in -> password step -> the
+  6-digit code screen -> the code mail in the inbox (screenshot supplied
+  by the student) -> verified -> lands on the timeline. The four seeded
+  accounts stay one-step by design (README "Demo accounts" explains why) -
+  never show their sign-in as "missing 2FA".
 
 8:00 - 9:30  Posts API (api/src/handlers/posts.php)
   handle_posts_list: cursor pagination (read_timeline_cursor), search, scope
@@ -100,14 +126,20 @@
   text as text nodes, never innerHTML.
 
 9:30 - 10:30  Social graph + notifications (api/src/handlers/social.php)
-  follow/unfollow (no approval flow), getFollowGraph powering the two list
-  pages, notifications generated for mentions (extract_mention_tokens),
-  likes, comments and follows; the unread-count endpoint powers the badge.
+  follow/unfollow (no approval flow), handle_follow_graph serving the two
+  list pages (frontend reaches it via getFollowGraph in api.js),
+  notifications generated for mentions (extract_mention_tokens), likes,
+  comments and follows; the unread count piggy-backs on GET session and
+  powers the badge.
 
 10:30 - 11:20  Moderator model (api/src/handlers/admin.php + engagement.php)
   Three powers only: hide, restore, delete - never rewrite text.
   find_viewable_post is the single gate: hidden posts 404 for everyone
-  except author and moderator. Demo /admin quickly if time allows.
+  except author and moderator (author + moderators see the hidden flag).
+  An unknown route gets the dedicated NotFoundPage; an unknown post or
+  account gets a friendly inline message (pages branch on status 404).
+  Show the /admin panel briefly - hide/restore/delete in one list (now
+  narrated).
 
 11:20 - 12:40  AI layer (api/src/handlers/assist.php) - lead with Coco's help mode
   handle_assist has three modes - help (the Coco chat) is the primary one:
@@ -123,16 +155,23 @@
   are just other modes on the same endpoint." Frontend AssistDock.jsx: Coco
   is drawn with the same theme CSS variables, so she flips with dark mode.
 
+  Deployment-independence note (2026-12-15, narration v3.1): the AI backend is
+  personal hardware - on a fresh deployment there is no URL configured: the
+  feature hides itself, the app stays fully usable, and docs/meowassist-setup.md
+  documents how to plug a model in. Say it as a design decision, not a caveat.
 12:40 - 13:50  Frontend state + PWA (frontend/src/App.jsx, api.js, public/sw.js)
   App.jsx: session state at the top, routes, "Waking the cats..." while the
   session loads. api.js: one fetch wrapper, CSRF attached automatically,
-  typed error codes the pages turn into visible messages. sw.js: the app
+  any failure becomes one ApiError (message + status) - the pages turn
+  it into visible messages. sw.js: the app
   shell is precached (offline shell), the API is never cached - lists
   explain the connection need instead of showing stale data; a version bump
   (meowlog-v36) clears old caches.
 
 13:50 - 15:00  Testing + deploy + wrap
-  Show one Vitest file running green (npm test). Deploy: build dist + rsync
+  Show one Vitest file running green (npm test); mention the 266-check smoke
+  suite and Lighthouse mobile 100/100/100/100 (a11y included). Deploy:
+  build dist + rsync
   api/ to nuwebspace; web-root .htaccess handles SPA deep-link fallback,
   api/.htaccess blocks everything in api/ except index.php, and routes travel
   via ?meowlog_route=...; the DB lives on nuwebspace_db. Close: "Thank you."
