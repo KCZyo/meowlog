@@ -35,11 +35,16 @@ const When = styled.span`
   color: var(--meow-muted);
 `;
 
+// Plain objects, not builder functions: the row renders {who} {sentence.text},
+// so the actor handle already sits beside the sentence and nothing consumes an
+// actor argument. (A function-valued map would render sentence.text as
+// undefined - the bug fixed on 2026-12-15 after the S4 recapture exposed rows
+// reading "@mia view the post" with no like/comment sentence.)
 const SENTENCE = {
-  mention: (actor) => ({ text: `mentioned you in a post`, emoji: '📣' }),
-  like: (actor) => ({ text: `liked your post`, emoji: '💛' }),
-  comment: (actor) => ({ text: `commented on your post`, emoji: '💬' }),
-  follow: (actor) => ({ text: `started following you`, emoji: '🐾' }),
+  mention: { text: `mentioned you in a post`, emoji: '📣' },
+  like: { text: `liked your post`, emoji: '💛' },
+  comment: { text: `commented on your post`, emoji: '💬' },
+  follow: { text: `started following you`, emoji: '🐾' },
 };
 
 export default function NotificationsPage({ user, sessionLoaded, onDelivered }) {

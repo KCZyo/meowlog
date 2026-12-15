@@ -13,7 +13,7 @@
 // The cache names carry VERSION, so shipping a new worker deletes the old caches.
 // =====================================================================================
 
-const VERSION = 'meowlog-v36'; // v36: settings two-factor switch follows the session, /me keeps the MeowAssist composer, sign-in refreshes the bell count, reset forms labelled
+const VERSION = 'meowlog-v40'; // v39: naive MySQL timestamps parsed as UTC, notification sentences as plain objects, comment meta gap, stable onDelivered; v40: card dateTime attribute aligned to the same UTC rule
 const STATIC_CACHE = `${VERSION}-static`;
 const PAGE_CACHE = `${VERSION}-pages`;
 

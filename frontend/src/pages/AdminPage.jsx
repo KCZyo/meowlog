@@ -222,7 +222,7 @@ export default function AdminPage({ user, sessionLoaded }) {
                   {post.status === 'hidden' ? 'HIDDEN' : 'VISIBLE'}
                 </StatusTag>
                 {' · '}
-                <time dateTime={post.createdAt.replace(' ', 'T')}>{formatDateTime(post.createdAt)}</time>
+                <time dateTime={post.createdAt.replace(' ', 'T') + 'Z'}>{formatDateTime(post.createdAt)}</time>
               </span>
             </RowHead>
             <Body>{post.content}</Body>

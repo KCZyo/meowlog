@@ -196,6 +196,17 @@ const CommentLink = styled(Link)`
 `;
 
 
+// The API answers with naive MySQL datetimes and the server clock runs on UTC,
+// so "2026-12-15 09:01:00" has to be parsed as UTC. Parsing it as browser-local
+// time made cards read hours off for every non-UTC viewer (an HK viewer saw
+// "8h" on a post made a minute earlier). Values that already carry a zone
+// offset pass through untouched; text that is not a date still returns as-is.
+function parseServerTime(value) {
+  const iso = value.includes('T') ? value : value.replace(' ', 'T');
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/.test(iso);
+  return new Date(hasZone ? iso : `${iso}Z`);
+}
+
 /** The API sends "YYYY-MM-DD HH:MM:SS"; make it readable without a date library. */
 /**
  * Relative label for a fresh-feeling timeline (a 2026 pattern: "5m", "3h"),
@@ -204,7 +215,7 @@ const CommentLink = styled(Link)`
  * and what the component tests pin down.
  */
 export function formatRelative(value, now = new Date()) {
-  const date = new Date(value.replace(' ', 'T'));
+  const date = parseServerTime(value);
   if (Number.isNaN(date.getTime())) {
     return value;
   }
@@ -217,7 +228,7 @@ export function formatRelative(value, now = new Date()) {
 }
 
 export function formatDateTime(value) {
-  const date = new Date(value.replace(' ', 'T'));
+  const date = parseServerTime(value);
   if (Number.isNaN(date.getTime())) {
     return value;
   }
@@ -289,7 +300,7 @@ export default function PostCard({ post, user, onDelete, removing = false }) {
           </span>
         </AuthorLine>
         <When to={`/p/${post.id}`} title={formatDateTime(post.createdAt)}>
-          <time dateTime={post.createdAt.replace(' ', 'T')}>{formatRelative(post.createdAt)}</time>
+          <time dateTime={post.createdAt.replace(' ', 'T') + 'Z'}>{formatRelative(post.createdAt)}</time>
           {wasEdited ? ' · edited' : ''}
         </When>
       </Head>

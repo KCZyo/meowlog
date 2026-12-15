@@ -7,7 +7,7 @@
 // properties, so the colours are still written in exactly one place.
 // =====================================================================================
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { ThemeProvider } from '@emotion/react';
 import styled from '@emotion/styled';
@@ -113,6 +113,10 @@ export default function App() {
   // Unread bell count, carried from the session answer. Delivering the
   // notifications page clears it here too, so the nav never shows a stale dot.
   const [unreadCount, setUnreadCount] = useState(0);
+  // Stable identity: an inline arrow prop would re-trigger NotificationsPage's
+  // fetch effect on every parent render, and the second (already-read) answer
+  // would clobber the first page of notifications.
+  const handleNotificationsDelivered = useCallback(() => setUnreadCount(0), []);
   const [sessionLoaded, setSessionLoaded] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   // (the word `theme` is Emotion's prop name - this state is the *name* of the
@@ -229,7 +233,7 @@ export default function App() {
                   <NotificationsPage
                     user={user}
                     sessionLoaded={sessionLoaded}
-                    onDelivered={() => setUnreadCount(0)}
+                    onDelivered={handleNotificationsDelivered}
                   />
                 }
               />

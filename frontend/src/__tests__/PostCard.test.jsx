@@ -47,7 +47,7 @@ function renderCard(p, user, onDelete = () => {}) {
 
 describe('formatDateTime', () => {
   it('turns the API timestamp into a readable date', () => {
-    expect(formatDateTime('2026-03-14 09:30:00')).toMatch(/14 Mar/);
+    expect(formatDateTime('2026-03-14 12:00:00')).toMatch(/14 Mar/); // mid-day UTC: same calendar day for every realistic runner TZ
   });
 
   it('returns the original text if the value cannot be a date', () => {
@@ -57,15 +57,15 @@ describe('formatDateTime', () => {
 
 describe('formatRelative', () => {
   it('uses a relative label for recent posts', () => {
-    const now = new Date('2026-11-27T12:00:00');
+    const now = new Date('2026-11-27T12:00:00Z'); // UTC - the API timestamps are UTC
     expect(formatRelative('2026-11-27 11:55:00', now)).toBe('5m');
     expect(formatRelative('2026-11-27 09:00:00', now)).toBe('3h');
     expect(formatRelative('2026-11-27 11:59:30', now)).toBe('just now');
   });
 
   it('falls back to the absolute date past a day', () => {
-    const now = new Date('2026-11-27T12:00:00');
-    expect(formatRelative('2026-03-14 09:30:00', now)).toMatch(/14 Mar/);
+    const now = new Date('2026-11-27T12:00:00Z'); // UTC - the API timestamps are UTC
+    expect(formatRelative('2026-03-14 12:00:00', now)).toMatch(/14 Mar/);
   });
 
   it('returns the original text if the value cannot be a date', () => {
@@ -103,6 +103,12 @@ describe('PostCard visibility', () => {
     const row = screen.getByRole('navigation', { name: 'Hashtags on this post' });
     expect(row).toHaveTextContent('#cats');
     expect(row).toHaveTextContent('#chaos');
+  });
+
+  it('writes the machine-readable datetime as UTC', () => {
+    const { container } = renderCard(post({}), reader);
+    const time = container.querySelector('time');
+    expect(time).toHaveAttribute('dateTime', '2026-03-14T09:30:00Z');
   });
 
   it('marks a post that was edited', () => {

@@ -51,6 +51,15 @@ const Remove = styled.button`
   &:hover { color: var(--meow-error); }
 `;
 
+// The timestamp and the Delete control share one line inside Head. A bare span
+// rendered them glued together ("09:01Delete"); inline-flex with a gap keeps
+// the baseline alignment Head expects and gives the pair readable spacing.
+const Meta = styled.span`
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+`;
+
 const Form = styled.form`
   display: flex;
   flex-wrap: wrap;
@@ -150,15 +159,15 @@ export default function CommentThread({ postId, user }) {
         <Item key={comment.id}>
           <Head>
             <Link to={`/u/${encodeURIComponent(comment.username)}`}><strong>@{comment.username}</strong></Link>
-            <span>
-              <time dateTime={comment.createdAt.replace(' ', 'T')}>{formatDateTime(comment.createdAt)}</time>
+            <Meta>
+              <time dateTime={comment.createdAt.replace(' ', 'T') + 'Z'}>{formatDateTime(comment.createdAt)}</time>
               {comment.mine && (
                 <Remove type="button" disabled={removingId === comment.id}
                         onClick={() => removeComment(comment.id)}>
                   {removingId === comment.id ? 'Deleting…' : 'Delete'}
                 </Remove>
               )}
-            </span>
+            </Meta>
           </Head>
           <Body><MentionText text={comment.content} /></Body>
         </Item>
