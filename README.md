@@ -152,6 +152,19 @@ their addresses are placeholders, so no code can ever reach them, and
 turning two-factor on would lock an account out - the toggle only works
 from a signed-in session.
 
+**Marker demo account - two-factor ON.** `s9twofa` / `meowlogdemo+s9@gmail.com` / `F4YhnwPKo@Dns!aX`
+was registered live on the deployed site while capturing the demo video's
+two-factor section, and - unlike the four seeded accounts - it keeps
+two-factor sign-in ON, so a marker can try the full v10 flow on a
+pre-built account without registering anything. Signing in asks for the
+password AND a 6-digit code e-mailed to the account's own real mailbox (a
+demo Gmail the marker cannot open); the code is mailed right after the
+password check passes, so the student relays it at the prompt - each
+address is budgeted 3 sign-in codes per 15 minutes (`VERIFY_MAX_SENDS`).
+Once the second factor is redeemed everything works normally: posting, the
+timeline, `/settings` (switching two-factor back off asks for the current
+password first).
+
 ---
 
 ## 4. Pages
