@@ -143,6 +143,15 @@ The database only ever holds bcrypt output; the plaintext above appears in a com
 (or `db/migrate-v2-admin.sql` for an existing database): the API has no way to register
 into the admin role, which is the point of the exercise.
 
+To watch the two-factor flow yourself, register a fresh account at
+`/register` - it mails a 6-digit signup code first, and new accounts
+default to `two_factor = 1`, so the sign-in afterwards asks for a second
+mailed code (both stay valid for 15 minutes). The switch also lives under
+`/settings`. Leave the four seeded accounts on one-step sign-in, though:
+their addresses are placeholders, so no code can ever reach them, and
+turning two-factor on would lock an account out - the toggle only works
+from a signed-in session.
+
 ---
 
 ## 4. Pages
