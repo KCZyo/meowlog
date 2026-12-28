@@ -11,6 +11,13 @@ for authentication. No Redux, no PHP framework, no TypeScript.
 
 ---
 
+
+> **Repository note (2026-12-28).** This repository was made public and its
+> history sanitized for the public release: some commit hashes changed, including
+> several cited in the Part 1 report (submitted 2026-12-01). The pre-sanitization
+> history is preserved privately; an old-to-new hash mapping for the cited commits
+> ships with the Part 2 submission package.
+
 ## 1. Layout
 
 ```
