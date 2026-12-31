@@ -122,6 +122,9 @@ keys from `api/config.example.php` into `api/config.local.php` and point them at
 bundled throwaway server `tools/smtp-spy.php` (plain SMTP on 127.0.0.1:2525, accepts any
 credentials, prints every message it receives) - exactly the setup `api/config.smoke.php`
 uses when the smoke suite runs.
+   The suite also aims the AI checks at `tools/ollama-spy.php` (127.0.0.1:11434), so set
+   `'assist_url' => 'http://127.0.0.1:11434'` in the same file - and never start the two
+   spies by hand: `tools/smoke-api.php` starts them itself and exits if a port is busy.
 
 ```powershell
 # 3. The API on port 8080 (api/ is its web root)
@@ -281,7 +284,7 @@ cannot leak through a post or a profile answer.
 
 ```powershell
 C:\xampp\php\php.exe -l tools\smoke-api.php      # syntax only
-C:\xampp\php\php.exe tools\smoke-api.php         # needs the API running on localhost:8080
+C:\xampp\php\php.exe tools\smoke-api.php         # needs the API running on localhost:8080 + the spy config above
 ```
 
 Options: `--base=http://other-host:port`, and `--keep` to leave the throwaway accounts
