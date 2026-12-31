@@ -133,7 +133,8 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. `frontend/vite.config.js` carries the proxy for both `dev` and
+Open http://localhost:5173 and sign in with an **email address** from the Demo-accounts table below - the sign-in form
+asks for the e-mail, not the username. `frontend/vite.config.js` carries the proxy for both `dev` and
 `preview`, and strips the leading `/api` because that PHP server's root already is `api/`.
 
 ### Demo accounts
